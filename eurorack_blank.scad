@@ -11,6 +11,11 @@
 // Print orientation: the model is built FRONT FACE DOWN at z = 0, so the
 // visible face gets the build-plate finish (try a textured PEI plate).
 // Stiffening ribs, if enabled, sit on the back and stay clear of the rails.
+//
+// Because the face is down, anything placed by how it looks from the front
+// (hole columns, watermark) is mirrored in X: front-view x = panel_w - x.
+
+use <fonts/BarlowCondensed-Bold.ttf>  // SIL OFL; see fonts/OFL.txt
 
 /* [Panel] */
 hp = 4;                       // [1:1:50] Width in HP (50 HP is the max for the X2D main nozzle)
@@ -45,6 +50,17 @@ flange_width = 1.6;           // [0.8:0.2:4] Flange wall thickness
 profile = "arch";             // [flat, arch]
 arch_edge_ratio = 0.5;        // [0.1:0.05:1] Depth at the rail ends as a fraction of the peak
 
+/* [Watermark] */
+// "DORMANT AUDIO", debossed into the front face, right-aligned at the bottom.
+// The face prints on the bed, so the letters are gaps in the first layer(s).
+watermark = true;             // Deboss the brand on the face
+watermark_size = 3.5;         // [2.5:0.25:8] Font size in mm (roughly cap height)
+watermark_min_size = 3.0;     // [2:0.25:5] Shrink to fit down to this; below it, omit (strokes stop printing cleanly)
+watermark_depth = 0.4;        // [0.1:0.1:1] Depth; use a multiple of layer height (0.4 = 2 x 0.2 mm)
+watermark_layout = "two lines"; // [two lines, one line, auto]
+watermark_margin = 1.5;       // [0.5:0.25:5] Gap from the right edge
+watermark_from_bottom = 7.0;  // [6.5:0.5:40] Baseline height above the bottom edge (>= 6.5 clears the screw heads)
+
 /* [Printer] */
 bed_x = 256;                  // X2D main nozzle: 256 x 256; dual-nozzle: 235.5 x 256
 bed_y = 256;
@@ -67,10 +83,12 @@ assert(panel_w <= max(bed_x, bed_y),
 
 // ---------------------------------------------------------------- holes
 // X positions of hole columns. Narrow panels (< 15 mm) centre a single hole.
-function hole_xs() =
+// The spec measures from the front-view left edge, so mirror into model X.
+function hole_xs_front() =
     panel_w < 2 * HOLE_EDGE_X ? [panel_w / 2]
   : hp >= four_holes_min_hp   ? [HOLE_EDGE_X, HOLE_EDGE_X + (hp - 3) * HP_MM]
   :                             [HOLE_EDGE_X];
+function hole_xs() = [for (x = hole_xs_front()) panel_w - x];
 
 // Keep at least 0.8 mm of material beside a slot.
 function slot_len(x) =
@@ -210,6 +228,35 @@ module profiled(peak) {
         }
 }
 
+// ---------------------------------------------------------------- watermark
+WM_TEXT = ["DORMANT", "AUDIO"];
+WM_FONT = "Barlow Condensed:style=Bold";
+WM_LEAD = 1.35;                                  // line pitch as a multiple of size
+
+function wm_width(s, sz) = textmetrics(s, size = sz, font = WM_FONT).size[0];
+wm_avail = panel_w - 2 * watermark_margin;
+wm_one   = wm_width(str(WM_TEXT[0], " ", WM_TEXT[1]), watermark_size);
+wm_two   = max(wm_width(WM_TEXT[0], watermark_size), wm_width(WM_TEXT[1], watermark_size));
+
+// Prefer one line; fall back to two; then shrink to fit down to the minimum.
+wm_lines = watermark_layout == "one line"  ? 1
+         : watermark_layout == "two lines" ? 2
+         : wm_one <= wm_avail ? 1 : 2;
+wm_scale = min(1, wm_avail / (wm_lines == 1 ? wm_one : wm_two));
+wm_size  = watermark_size * wm_scale;
+has_watermark = watermark && wm_size >= watermark_min_size;
+
+// Drawn in front-view coordinates (as you look at the panel), then mirrored.
+module watermark_2d() {
+    lines = wm_lines == 1 ? [str(WM_TEXT[0], " ", WM_TEXT[1])] : WM_TEXT;
+    translate([panel_w, 0]) mirror([1, 0])
+        for (i = [0 : len(lines) - 1])
+            translate([panel_w - watermark_margin,
+                       watermark_from_bottom + (len(lines) - 1 - i) * wm_size * WM_LEAD])
+                text(lines[i], size = wm_size, font = WM_FONT,
+                     halign = "right", valign = "baseline");
+}
+
 // ---------------------------------------------------------------- panel
 module eurorack_blank() {
     difference() {
@@ -220,10 +267,15 @@ module eurorack_blank() {
         }
         translate([0, 0, -1])
             linear_extrude(thickness + max(rib_height, flange_height) + 2) holes_2d();
+        if (has_watermark)
+            translate([0, 0, -1]) linear_extrude(1 + watermark_depth) watermark_2d();
     }
 }
 
 echo(str("Eurorack blank: ", hp, " HP, ", panel_w, " x ", PANEL_H, " x ",
          thickness, " mm; max for this bed = ", max_hp, " HP"));
+echo(watermark && !has_watermark
+     ? str("Watermark omitted: would need ", wm_size, " mm text, below watermark_min_size")
+     : has_watermark ? str("Watermark: ", wm_lines, " line(s) at ", wm_size, " mm") : "Watermark: off");
 
 eurorack_blank();

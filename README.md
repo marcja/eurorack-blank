@@ -53,6 +53,12 @@ If you ask for a panel that's too wide for the bed, OpenSCAD stops with an error
 | `flange_height`, `flange_width` | 6 / 1.6 mm | How deep and how thick the flanges are |
 | `profile` | `arch` | `arch` makes the support deepest in the middle and shallower toward the rails; `flat` keeps it the same depth everywhere |
 | `arch_edge_ratio` | 0.5 | How deep the arch is at the rail ends, as a fraction of the middle |
+| `watermark` | on | Debosses "DORMANT AUDIO" into the face (see below) |
+| `watermark_size` | 3.5 mm | Text size |
+| `watermark_depth` | 0.4 mm | How deep the letters go. Two 0.2 mm layers; keep it a multiple of your layer height. |
+| `watermark_layout` | `two lines` | `two lines` ("DORMANT" over "AUDIO"), `one line`, or `auto` (one line if it fits, otherwise two) |
+| `watermark_margin`, `watermark_from_bottom` | 1.5 / 7 mm | Gap from the right edge and baseline height above the bottom edge |
+| `watermark_min_size` | 3 mm | Text is shrunk to fit narrow panels, but never below this size; panels needing anything smaller get no watermark |
 | `bed_x`, `bed_y` | 256 × 256 mm | Printer bed size, used for the width check |
 
 ## Back support styles
@@ -70,6 +76,18 @@ For any style, a smaller `cell_size` and a taller `rib_height` give a stiffer pa
 **Side flanges** are deep walls down the left and right edges. A panel is held only at its top and bottom rails, so it bends like a plank spanning between them. Deep walls running in that direction add the most stiffness for the least plastic.
 
 **Arched profile:** a plank held at both ends bends most in the middle. With `profile = "arch"`, the support and flanges are deepest at mid-span and shallower toward the rails, so plastic goes where it does the most good.
+
+## Watermark
+
+Every panel from 4 HP up carries a subtle **DORMANT AUDIO** debossed into the face. It's set in Barlow Condensed Bold, right-aligned at the bottom just above the screw heads, on two lines: "DORMANT" over "AUDIO". Panels of 1–3 HP are too narrow for letters that print cleanly, so they're left plain.
+
+To make a panel without the watermark, untick `watermark` in the Customizer, or from the command line:
+
+```sh
+openscad -D hp=8 -D watermark=false -o stl/eurorack_blank_8hp_plain.stl eurorack_blank.scad
+```
+
+The face prints against the bed, so the letters are gaps in the first two layers. The textured plate pattern stops at their edges, which makes them read as a quiet, smooth-edged mark rather than a printed label. The font lives in [`fonts/`](fonts/) under the SIL Open Font License, so the model renders the same on any machine.
 
 ## Dimensions
 
