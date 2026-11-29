@@ -1,0 +1,28 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A single parametric OpenSCAD model (`eurorack_blank.scad`) for 3U Eurorack blank panels, printed FDM on a Bambu Lab X2D. `stl/` holds pre-exported sizes generated from the `.scad`; never edit them by hand.
+
+## Commands
+
+```sh
+# Validate / render one size (assertions fail loudly if hp exceeds the bed)
+openscad -D hp=8 -o /tmp/check.stl eurorack_blank.scad
+
+# Regenerate the shipped STLs after any model change
+for hp in 1 2 4 12 50; do openscad -D hp=$hp -o stl/eurorack_blank_${hp}hp.stl eurorack_blank.scad; done
+```
+
+The `openscad` skill (`/openscad`) provides `multi-preview.sh` for multi-angle PNGs. After geometry changes, render previews at an edge size (1 HP), a mid size (12 HP) and the max (50 HP), and look at them before delivering.
+
+## Design constraints that aren't obvious from the code
+
+- **Spec source:** Doepfer A-100 — 128.5 mm height, 5.08 mm/HP, hole centres 3 mm from top/bottom, 7.5 mm from left, second column at `7.5 + (HP-3)*5.08`. Don't "round" these.
+- **Max width is set by the printer, not Eurorack.** X2D main nozzle is 256 × 256 mm → 50 HP max (253.7 mm). Dual-nozzle printing is 235.5 mm wide → 46 HP (`bed_x = 235.5`). Diagonal placement doesn't help because of the 128.5 mm height.
+- **Orientation:** the model is built front face down at z=0 so the visible face gets the plate finish. `front_chamfer` is on the bed side to absorb elephant's foot. Ribs extrude upward from the back.
+- **Ribs must stay out of the rail zone** (`rail_clearance` from top/bottom) and inset 0.5 mm from the sides so they never touch the rails or neighbouring modules.
+- **Narrow panels:** below 15 mm width a single centred hole is used, and `slot_len()` clamps slots to leave ≥ 0.8 mm of material beside the hole.
+- Parameters use OpenSCAD Customizer comment syntax (`/* [Group] */`, `// [min:step:max]`); keep it when adding parameters, and put derived constants under `/* [Hidden] */`.
