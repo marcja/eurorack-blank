@@ -16,6 +16,10 @@ openscad -D hp=8 -o /tmp/check.stl eurorack_blank.scad
 for hp in 1 2 4 12 50; do openscad -D hp=$hp -o stl/eurorack_blank_${hp}hp.stl eurorack_blank.scad; done
 ```
 
+CI (`.github/workflows/check.yml`) re-renders every shipped size with a pinned OpenSCAD AppImage and compares geometry against `stl/` with `.github/scripts/compare_stl.py`, so a push with stale STLs goes red. When you upgrade OpenSCAD locally, bump `OPENSCAD_VERSION` and `OPENSCAD_SHA256` there to match (snapshots are at files.openscad.org/snapshots). If the shipped sizes change, update `SIZES` there and the README table too.
+
+Repo settings: `main` is protected by a ruleset (no deletion, no force-push, linear history; direct pushes are fine), only squash merges are allowed, and `v*` tags are immutable. Releases are tagged `vX.Y.Z` with the shipped STLs attached; cut a new one when the geometry changes.
+
 After geometry changes, render previews at an edge size (1 HP), a mid size (12 HP) and the max (50 HP), and look at them before delivering. The `/openscad` skill's `multi-preview.sh` angles don't suit a face-down panel: its "top" view shows the back, and none of them shows the face the right way round. Render the two views that matter directly:
 
 ```sh
