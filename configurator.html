@@ -196,7 +196,7 @@ code, kbd, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-si
 .d-hole { fill: var(--sheet); }
 .d-rib { fill: var(--pla-rib); }
 .d-flange { fill: var(--pla-rib); }
-.d-wm { fill: var(--pla-deboss); font-family: "DA Watermark", "Barlow Condensed", sans-serif; font-weight: 700; }
+.d-wm { fill: var(--pla-deboss); stroke: var(--pla-deboss); stroke-linejoin: miter; font-family: "DA Watermark", "Barlow Condensed", sans-serif; font-weight: 700; }
 .d-keepout { fill: none; }
 .d-dim { stroke: var(--ink-faint); stroke-width: .3; fill: none; }
 .d-dimtext { fill: var(--ink-soft); font: 500 4.2px "Barlow", sans-serif; }
@@ -218,6 +218,7 @@ code, kbd, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-si
 .sheet[data-focus="flangedepth"] .hl-flangedepth,
 .sheet[data-focus="profile"] .hl-profile,
 .sheet[data-focus="watermark"] .hl-watermark { fill: var(--signal); }
+.sheet[data-focus="watermark"] .d-wm.hl-watermark { stroke: var(--signal); }
 .sheet[data-focus="chamfer"] .hl-chamfer-line,
 .sheet[data-focus="width"] .hl-width-line { stroke: var(--signal); stroke-width: .8; }
 .sheet[data-focus="rail"] .d-keepout.hl-rail { fill: var(--signal); opacity: .28; }
@@ -530,8 +531,8 @@ const PARAMS = [
       isogrid: "Triangular cells, as used on aerospace panels. One set of ribs runs straight from rail to rail; the diagonals resist twist.",
       honeycomb: "Hexagonal cells. Strong and light, and good-looking through translucent filament."
     } },
-  { key: "support_min_hp", type: "int", min: 1, max: 50, step: 1, def: 6, unit: "HP", label: "Support from", hl: "support",
-    help: "Panels narrower than this stay flat on the back, with no pattern or flanges." },
+  { key: "support_min_hp", type: "int", min: 1, max: 50, step: 1, def: 4, unit: "HP", label: "Support from", hl: "support",
+    help: "Panels narrower than this get no pattern. Side flanges still go on every width." },
   { key: "support_border", type: "bool", def: true, label: "Frame", hl: "support", when: p => p.support !== "none",
     help: "Closes the pattern with a wall around its edge. Ribs always get one." },
   { key: "rib_height", type: "num", min: 1, max: 8, step: 0.5, def: 3.0, unit: "mm", label: "Rib depth", hl: "ribdepth", when: p => p.support !== "none",
@@ -549,7 +550,7 @@ const PARAMS = [
 
   { group: "Side flanges", intro: "The panel is held only at the rails, so it bends like a plank between them. Deep walls running that way add the most stiffness for the least plastic." },
   { key: "side_flanges", type: "bool", def: true, label: "Side flanges", hl: "flanges",
-    help: "Adds walls down both long edges, inset 0.5 mm so they never touch the neighbouring modules." },
+    help: "Adds walls down both long edges at every width, inset 0.5 mm so they never touch the neighbouring modules." },
   { key: "flange_height", type: "num", min: 2, max: 15, step: 0.5, def: 6.0, unit: "mm", label: "Flange depth", hl: "flangedepth", when: p => p.side_flanges,
     help: "How far the flanges stand off the back. With the arched profile, this is the depth at mid-span." },
   { key: "flange_width", type: "num", min: 0.8, max: 4, step: 0.2, def: 1.6, unit: "mm", label: "Flange thickness", hl: "flanges", when: p => p.side_flanges,
@@ -567,12 +568,14 @@ const PARAMS = [
   { group: "Watermark", intro: "A quiet DORMANT AUDIO debossed into the face, bottom right." },
   { key: "watermark", type: "bool", def: true, label: "Watermark", hl: "watermark",
     help: "Turn it off for a plain face." },
-  { key: "watermark_size", type: "num", min: 2.5, max: 8, step: 0.25, def: 3.5, unit: "mm", label: "Text size", hl: "watermark", when: p => p.watermark,
+  { key: "watermark_size", type: "num", min: 2.5, max: 8, step: 0.25, def: 4.0, unit: "mm", label: "Text size", hl: "watermark", when: p => p.watermark,
     help: "Roughly the height of the capitals." },
   { key: "watermark_min_size", type: "num", min: 2, max: 5, step: 0.25, def: 3.0, unit: "mm", label: "Smallest text", hl: "watermark", when: p => p.watermark,
     help: "On narrow panels the text shrinks to fit, but never below this size. If it would need to, the panel gets no watermark." },
-  { key: "watermark_depth", type: "num", min: 0.1, max: 1, step: 0.1, def: 0.4, unit: "mm", label: "Depth", hl: "watermark", when: p => p.watermark,
-    help: "Keep it a multiple of your layer height: 0.4 mm is two 0.2 mm layers." },
+  { key: "watermark_depth", type: "num", min: 0.1, max: 1, step: 0.1, def: 0.2, unit: "mm", label: "Depth", hl: "watermark", when: p => p.watermark,
+    help: "Keep it a multiple of your layer height. One 0.2 mm layer prints crispest; deeper reads more, but the letter floors are bridged and come out stripy." },
+  { key: "watermark_grow", type: "num", min: 0, max: 0.3, step: 0.05, def: 0.1, unit: "mm", label: "Letter widening", hl: "watermark", when: p => p.watermark,
+    help: "Widens the letters slightly, because the squashed first layer closes them in. Raise it if the letters print blurry." },
   { key: "watermark_layout", type: "enum", def: "two lines", label: "Layout", hl: "watermark", when: p => p.watermark,
     options: ["two lines", "one line", "auto"],
     optHelp: {
@@ -627,7 +630,7 @@ function geometry(p) {
   const R = Math.hypot(sx1 - sx0, sy1 - sy0) / 2 + p.cell_size;
 
   const hasSupport = p.support !== "none" && p.hp >= p.support_min_hp;
-  const hasFlanges = p.side_flanges && p.hp >= p.support_min_hp;
+  const hasFlanges = p.side_flanges;
 
   // watermark
   const avail = w - 2 * p.watermark_margin;
@@ -718,7 +721,7 @@ function watermarkSVG(p, g, cls = "") {
   const x = g.w - p.watermark_margin;
   return lines.map((t, i) => {
     const base = p.watermark_from_bottom + (lines.length - 1 - i) * g.wmSize * WM.lead;
-    return `<text class="d-wm ${cls}" x="${fmt(x, 3)}" y="${fmt(PANEL_H - base, 3)}" text-anchor="end" font-size="${fmt(g.wmSize * WM.em, 3)}" textLength="${fmt(WM.adv[t] * g.wmSize, 3)}" lengthAdjust="spacingAndGlyphs">${t}</text>`;
+    return `<text class="d-wm ${cls}" x="${fmt(x, 3)}" y="${fmt(PANEL_H - base, 3)}" text-anchor="end" stroke-width="${fmt(2 * p.watermark_grow, 3)}" font-size="${fmt(g.wmSize * WM.em, 3)}" textLength="${fmt(WM.adv[t] * g.wmSize, 3)}" lengthAdjust="spacingAndGlyphs">${t}</text>`;
   }).join("");
 }
 
@@ -871,7 +874,7 @@ function renderStatus(g) {
   const nh = g.holeXsFront.length * 2;
   bits.push(`<span><b>${nh} holes</b>${g.w < 2 * HOLE_EDGE_X ? ", centred" : ""}</span>`);
   if (p.support === "none") bits.push(`<span>No support pattern</span>`);
-  else if (!g.hasSupport) bits.push(`<span>Back left flat: support starts at ${p.support_min_hp} HP</span>`);
+  else if (!g.hasSupport) bits.push(`<span>No pattern: it starts at ${p.support_min_hp} HP</span>`);
   else bits.push(`<span><b>${cap(p.support)}</b> support</span>`);
   if (!p.watermark) bits.push(`<span>No watermark</span>`);
   else if (!g.hasWm) bits.push(`<span>No watermark: it would need ${fmt(g.wmSize)} mm text, below the ${fmt(p.watermark_min_size)} mm minimum</span>`);

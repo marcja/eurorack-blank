@@ -46,20 +46,21 @@ If you ask for a panel that's too wide for the bed, OpenSCAD stops with an error
 | `hole_slot` | 2.0 mm | Stretches the holes sideways to allow for rail tolerances (0 = round) |
 | `four_holes_min_hp` | 10 | Width at which a second column of holes is added |
 | `support` | `isogrid` | Stiffening pattern on the back: `none`, `ribs`, `grid`, `diamond`, `isogrid` or `honeycomb` (see below) |
-| `support_min_hp` | 6 HP | Narrower panels are left flat |
+| `support_min_hp` | 4 HP | Narrower panels get no pattern (side flanges still go on every width) |
 | `support_border` | on | Closes the pattern with a frame around the edge |
 | `rib_height`, `rib_width` | 3 / 1.2 mm | How deep and how thick the support walls are |
 | `cell_size` | 20 mm | Pattern pitch: rib spacing, grid square, triangle side, or hexagon width across the flats |
 | `diamond_angle` | 60° | Steepness of the diamond ribs |
 | `hex_rotate` | off | Turns the honeycomb cells 90° |
 | `rail_clearance` | 10 mm | Keeps the support away from the rails at the top and bottom |
-| `side_flanges` | on | Deep walls down both side edges |
+| `side_flanges` | on | Deep walls down both side edges, at every width |
 | `flange_height`, `flange_width` | 6 / 1.6 mm | How deep and how thick the flanges are |
 | `profile` | `arch` | `arch` makes the support deepest in the middle and shallower toward the rails; `flat` keeps it the same depth everywhere |
 | `arch_edge_ratio` | 0.5 | How deep the arch is at the rail ends, as a fraction of the middle |
 | `watermark` | on | Debosses "DORMANT AUDIO" into the face (see below) |
-| `watermark_size` | 3.5 mm | Text size |
-| `watermark_depth` | 0.4 mm | How deep the letters go. Two 0.2 mm layers; keep it a multiple of your layer height. |
+| `watermark_size` | 4 mm | Text size |
+| `watermark_depth` | 0.2 mm | How deep the letters go. One 0.2 mm layer prints crispest; keep it a multiple of your layer height. |
+| `watermark_grow` | 0.1 mm | Widens the letters to make up for the squashed first layer closing them in |
 | `watermark_layout` | `two lines` | `two lines` ("DORMANT" over "AUDIO"), `one line`, or `auto` (one line if it fits, otherwise two) |
 | `watermark_margin`, `watermark_from_bottom` | 1.5 / 7 mm | Gap from the right edge and baseline height above the bottom edge |
 | `watermark_min_size` | 3 mm | Text is shrunk to fit narrow panels, but never below this size; panels needing anything smaller get no watermark |
@@ -91,7 +92,7 @@ To make a panel without the watermark, untick `watermark` in the Customizer, or 
 openscad -D hp=8 -D watermark=false -o stl/eurorack_blank_8hp_plain.stl eurorack_blank.scad
 ```
 
-The face prints against the bed, so the letters are gaps in the first two layers. On the smooth SuperTack face they read as crisp recessed letters with a slightly different texture inside, from the underside of the layer that bridges over them. The result is a quiet mark rather than a printed label. The font lives in [`fonts/`](fonts/) under the SIL Open Font License, so the model renders the same on any machine.
+The face prints against the bed, so the letters are gaps in the first layer. The layer above bridges over them, which gives the inside of the letters a slightly different texture. The letters are one layer deep and widened by `watermark_grow`. A deeper deboss bridges over a taller gap and comes out stripy, and the squashed first layer closes the letters in, which blurs them. The result is a quiet mark rather than a printed label. The font lives in [`fonts/`](fonts/) under the SIL Open Font License, so the model renders the same on any machine.
 
 ## Dimensions
 
@@ -114,9 +115,11 @@ These panels are printed on a **Bambu Lab X2D** in **Bambu PLA Basic** on a **Ba
 | Plate type | Bambu Cool Plate SuperTack | Choosing the wrong plate in the slicer is a common cause of bad first layers |
 | Filament preset | Bambu PLA Basic, stock | Leave the nozzle temperature at the preset (Bambu's range is 190–230 °C) |
 | Bed temperature | 35–45 °C | Use the low end if you see elephant's foot (a bulge at the bottom edge); a hot bed makes it worse |
-| Layer height | 0.2 mm, first layer 0.2 mm | Makes the 0.4 mm watermark exactly two layers deep |
+| Layer height | 0.2 mm, first layer 0.2 mm | Makes the 0.2 mm watermark exactly one layer deep |
 | Infill | 100% | The plate is only 10 layers thick; solid is flattest and stiffest |
 | Elephant's foot compensation | About 0.1 mm | The model already chamfers the face edges, and a large value can blur the letters |
+| Only one wall on first layer | On | The slicer wraps walls around every letter, which leaves a visible halo of a different line pattern around the text. One wall keeps it tight |
+| Bottom surface pattern | Monotonic line | Keeps the face lines running one way, right up to the letters |
 | Brim | Off | It leaves a lip on the edges that butt against neighbouring panels |
 | Initial layer flow ratio | 0.95, only if the first layer looks wavy | Needs Develop mode (Preferences) to show the setting |
 
