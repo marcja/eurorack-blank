@@ -14,7 +14,7 @@ Grab a ready-made file from [`stl/`](stl/):
 | `eurorack_blank_12hp.stl` | 12 HP · 60.66 mm |
 | `eurorack_blank_50hp.stl` | 50 HP · 253.7 mm |
 
-The files are already oriented **front face down**, so drop one onto the plate and slice it. A textured PEI plate gives the front a nice matte finish.
+The files are already oriented **front face down**, so drop one onto the plate and slice it. They're tuned for Bambu PLA Basic on a Cool Plate SuperTack, which gives the front a smooth, low-gloss finish (see [Printing tips](#printing-tips)).
 
 ## Making a different size
 
@@ -87,7 +87,7 @@ To make a panel without the watermark, untick `watermark` in the Customizer, or 
 openscad -D hp=8 -D watermark=false -o stl/eurorack_blank_8hp_plain.stl eurorack_blank.scad
 ```
 
-The face prints against the bed, so the letters are gaps in the first two layers. The textured plate pattern stops at their edges, which makes them read as a quiet, smooth-edged mark rather than a printed label. The font lives in [`fonts/`](fonts/) under the SIL Open Font License, so the model renders the same on any machine.
+The face prints against the bed, so the letters are gaps in the first two layers. On the smooth SuperTack face they read as crisp recessed letters with a slightly different texture inside, from the underside of the layer that bridges over them. The result is a quiet mark rather than a printed label. The font lives in [`fonts/`](fonts/) under the SIL Open Font License, so the model renders the same on any machine.
 
 ## Dimensions
 
@@ -103,7 +103,22 @@ The limit comes from the printer, not from Eurorack. The X2D prints an area 256 
 
 ## Printing tips
 
-- **Material:** PETG or ASA. PLA works, but it can sag in a warm case.
-- **Settings:** 0.2 mm layers with 100% infill (it's only 2 mm thick anyway).
+These panels are printed on a **Bambu Lab X2D** in **Bambu PLA Basic** on a **Bambu Cool Plate SuperTack**. In Bambu Studio:
+
+| Setting | Value | Why |
+|---|---|---|
+| Plate type | Bambu Cool Plate SuperTack | Choosing the wrong plate in the slicer is a common cause of bad first layers |
+| Filament preset | Bambu PLA Basic, stock | Leave the nozzle temperature at the preset (Bambu's range is 190–230 °C) |
+| Bed temperature | 35–45 °C | Use the low end if you see elephant's foot (a bulge at the bottom edge); a hot bed makes it worse |
+| Layer height | 0.2 mm, first layer 0.2 mm | Makes the 0.4 mm watermark exactly two layers deep |
+| Infill | 100% | The plate is only 10 layers thick; solid is flattest and stiffest |
+| Elephant's foot compensation | About 0.1 mm | The model already chamfers the face edges, and a large value can blur the letters |
+| Brim | Off | It leaves a lip on the edges that butt against neighbouring panels |
+| Initial layer flow ratio | 0.95, only if the first layer looks wavy | Needs Develop mode (Preferences) to show the setting |
+
+- **Door:** start with it closed. The stock PLA profile leaves the chamber unheated, and the X2D's cool mode pulls in outside air. If the extruder starts clicking on a long print (heat creep), print with the door open.
+- **Getting panels off:** SuperTack grips hard and its surface is soft. Let the plate cool, then flex it to release the panel rather than prying under the edges with a scraper. If a panel is stuck, put the plate back and warm the bed to 50 °C.
+- **SuperTack Pro:** it runs about 10% cooler than the original, and Bambu Studio has no separate preset for it, so use the low end of the bed range.
+- **Heat:** PLA softens at around 55–60 °C. A typical case runs well below that, but keep PLA blanks away from a hot power supply.
 - **Thin panels:** a 1 HP panel leaves under 1 mm of plastic beside the screw hole, so don't overtighten the screw.
 - **Check the fit first:** print a 4 HP panel and test it next to a real module before printing a whole set. If it's tight, increase `width_clearance`.

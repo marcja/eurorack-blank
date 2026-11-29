@@ -9,7 +9,7 @@
 //                              7.5 + (HP - 3) * 5.08 mm on wider panels
 //
 // Print orientation: the model is built FRONT FACE DOWN at z = 0, so the
-// visible face gets the build-plate finish (try a textured PEI plate).
+// visible face gets the build-plate finish (smooth on a Cool Plate SuperTack).
 // Stiffening ribs, if enabled, sit on the back and stay clear of the rails.
 //
 // Because the face is down, anything placed by how it looks from the front
