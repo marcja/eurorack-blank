@@ -8,12 +8,18 @@ A single parametric OpenSCAD model (`eurorack_blank.scad`) for 3U Eurorack blank
 
 ## Commands
 
+Use the `openscad@snapshot` Homebrew cask, at the version pinned as `OPENSCAD_VERSION` in `.github/workflows/check.yml`. The 2021.01 stable release (`brew install openscad`) doesn't enable `textmetrics()` by default, so it can't size the watermark.
+
 ```sh
 # Validate / render one size (assertions fail loudly if hp exceeds the bed)
 openscad -D hp=8 -o /tmp/check.stl eurorack_blank.scad
 
 # Regenerate the shipped STLs after any model change
+# (keep this size list in sync with SIZES in check.yml and the README table)
 for hp in 1 2 4 12 50; do openscad -D hp=$hp -o stl/eurorack_blank_${hp}hp.stl eurorack_blank.scad; done
+
+# Cut a release after the geometry changes (v* tags are immutable, so pick a new version)
+gh release create vX.Y.Z stl/eurorack_blank_{1,2,4,12,50}hp.stl --title vX.Y.Z --notes "..."
 ```
 
 CI (`.github/workflows/check.yml`) re-renders every shipped size with a pinned OpenSCAD AppImage and compares geometry against `stl/` with `.github/scripts/compare_stl.py`, so a push with stale STLs goes red. When you upgrade OpenSCAD locally, bump `OPENSCAD_VERSION` and `OPENSCAD_SHA256` there to match (snapshots are at files.openscad.org/snapshots). If the shipped sizes change, update `SIZES` there and the README table too.

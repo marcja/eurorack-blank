@@ -1,10 +1,12 @@
 # Eurorack Blank Panels
 
+[![Check model](https://github.com/marcja/eurorack-blank/actions/workflows/check.yml/badge.svg)](https://github.com/marcja/eurorack-blank/actions/workflows/check.yml)
+
 3D-printable blank panels for Eurorack cases, in any width from **1 HP to 50 HP**. A single parametric OpenSCAD file generates every size. It's tuned for a Bambu Lab X2D, but any printer with a bed at least 128.5 mm deep will work.
 
 ## Just want to print one?
 
-Grab a ready-made file from [`stl/`](stl/):
+Download a ready-made file from the [latest release](https://github.com/marcja/eurorack-blank/releases/latest), or grab it from [`stl/`](stl/):
 
 | File | Width |
 |---|---|
@@ -22,7 +24,7 @@ The easiest way is the **[online configurator](https://marcja.github.io/eurorack
 
 The same page is in the repo as [`configurator.html`](configurator.html). To build STLs from a local copy, serve the folder first (`python3 -m http.server`, then open `localhost:8000/configurator.html`).
 
-Otherwise, you need [OpenSCAD](https://openscad.org) (`brew install openscad`).
+Otherwise, you need a recent [OpenSCAD](https://openscad.org) development snapshot. On a Mac, run `brew install --cask openscad@snapshot`. On Windows or Linux, get a snapshot from the [downloads page](https://openscad.org/downloads.html#snapshots). The older 2021.01 release (what plain `brew install openscad` gives you) can't size the watermark, so don't use it.
 
 **With the GUI:** open `eurorack_blank.scad` and use **Window → Customizer**. Set `hp`, press F6 to render, then F7 to export the STL.
 
@@ -129,3 +131,7 @@ These panels are printed on a **Bambu Lab X2D** in **Bambu PLA Basic** on a **Ba
 - **Heat:** PLA softens at around 55–60 °C. A typical case runs well below that, but keep PLA blanks away from a hot power supply.
 - **Thin panels:** a 1 HP panel leaves under 1 mm of plastic beside the screw hole, so don't overtighten the screw.
 - **Check the fit first:** print a 4 HP panel and test it next to a real module before printing a whole set. If it's tight, increase `width_clearance`.
+
+## Problems or ideas?
+
+[Open an issue](https://github.com/marcja/eurorack-blank/issues/new/choose). For a print or fit problem, check the [printing tips](#printing-tips) first, then include the panel width, your printer, plate and filament, and any slicer settings that differ from the table above. Photos help.
