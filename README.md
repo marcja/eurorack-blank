@@ -35,7 +35,7 @@ If you ask for a panel that's too wide for the bed, OpenSCAD stops with an error
 | Setting | Default | What it does |
 |---|---|---|
 | `hp` | 4 | Panel width in HP (1 HP = 5.08 mm) |
-| `thickness` | 2.0 mm | Plate thickness. Use 2.5–3 mm for very narrow panels. |
+| `thickness` | 2.0 mm | Plate thickness. Keep it at 2 mm so the panel sits flush with your other modules. |
 | `width_clearance` | 0.3 mm | How much narrower than nominal the panel is, so neighbours don't rub |
 | `front_chamfer` | 0.4 mm | Small bevel on the front edges that hides "elephant's foot" |
 | `hole_diameter` | 3.2 mm | M3 screw clearance |
@@ -87,5 +87,5 @@ The limit comes from the printer, not from Eurorack. The X2D prints an area 256 
 
 - **Material:** PETG or ASA. PLA works, but it can sag in a warm case.
 - **Settings:** 0.2 mm layers with 100% infill (it's only 2 mm thick anyway).
-- **Thin panels:** a 1 HP panel leaves under 1 mm of plastic beside the screw hole, so handle it gently or print it thicker.
+- **Thin panels:** a 1 HP panel leaves under 1 mm of plastic beside the screw hole, so don't overtighten the screw.
 - **Check the fit first:** print a 4 HP panel and test it next to a real module before printing a whole set. If it's tight, increase `width_clearance`.
