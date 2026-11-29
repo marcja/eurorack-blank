@@ -117,7 +117,7 @@ These panels are printed on a **Bambu Lab X2D** in **Bambu PLA Basic** on a **Ba
 | Bed temperature | 35–45 °C | Use the low end if you see elephant's foot (a bulge at the bottom edge); a hot bed makes it worse |
 | Layer height | 0.2 mm, first layer 0.2 mm | Makes the 0.2 mm watermark exactly one layer deep |
 | Infill | 100% | The plate is only 10 layers thick; solid is flattest and stiffest |
-| Elephant's foot compensation | About 0.1 mm | The model already chamfers the face edges, and a large value can blur the letters |
+| Elephant's foot compensation | 0.15 mm | Test panels at this value fit the rack exactly. The model already chamfers the face edges and widens the letters (`watermark_grow`), so if the letters print fat, lower `watermark_grow` rather than this, which would change the fit |
 | Only one wall on first layer | On | The slicer wraps walls around every letter, which leaves a visible halo of a different line pattern around the text. One wall keeps it tight |
 | Bottom surface pattern | Monotonic line | Keeps the face lines running one way, right up to the letters |
 | Brim | Off | It leaves a lip on the edges that butt against neighbouring panels |
