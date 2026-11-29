@@ -16,7 +16,12 @@ openscad -D hp=8 -o /tmp/check.stl eurorack_blank.scad
 for hp in 1 2 4 12 50; do openscad -D hp=$hp -o stl/eurorack_blank_${hp}hp.stl eurorack_blank.scad; done
 ```
 
-The `openscad` skill (`/openscad`) provides `multi-preview.sh` for multi-angle PNGs. After geometry changes, render previews at an edge size (1 HP), a mid size (12 HP) and the max (50 HP), and look at them before delivering.
+After geometry changes, render previews at an edge size (1 HP), a mid size (12 HP) and the max (50 HP), and look at them before delivering. The `/openscad` skill's `multi-preview.sh` angles don't suit a face-down panel: its "top" view shows the back, and none of them shows the face the right way round. Render the two views that matter directly:
+
+```sh
+openscad -D hp=12 --camera=0,0,0,0,180,0,0 --autocenter --viewall --imgsize=700,1000 -o front.png eurorack_blank.scad  # face, as seen in the case
+openscad -D hp=12 --camera=0,0,0,0,0,0,0   --autocenter --viewall --imgsize=700,1000 -o back.png  eurorack_blank.scad  # back support
+```
 
 ## Design constraints that aren't obvious from the code
 
