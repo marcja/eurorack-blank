@@ -18,7 +18,9 @@ The files are already oriented **front face down**, so drop one onto the plate a
 
 ## Making a different size
 
-You need [OpenSCAD](https://openscad.org) (`brew install openscad`).
+Open [`configurator.html`](configurator.html) in a browser to see what each setting does on a live drawing and get the exact command or Customizer preset for your panel. To build the STL in the page itself, serve the folder first (`python3 -m http.server`, then open `localhost:8000/configurator.html`).
+
+Otherwise, you need [OpenSCAD](https://openscad.org) (`brew install openscad`).
 
 **With the GUI:** open `eurorack_blank.scad` and use **Window → Customizer**. Set `hp`, press F6 to render, then F7 to export the STL.
 

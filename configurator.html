@@ -1,0 +1,1241 @@
+<!doctype html>
+<!--
+#: Title        : configurator.html
+#: Author       : "Marc Jacobs" <github@marcja.com>
+#: Description  : Explains eurorack_blank.scad, lets you set its parameters with a
+#:                live drawing, and exports the STL (command, Customizer preset, or
+#:                an in-browser OpenSCAD build).
+#: Belongs here : Page copy, the parameter list shown to users, and a JS mirror of
+#:                the model's layout rules for the preview drawing.
+#: Not here     : Geometry itself. The .scad is the source of truth; if you change a
+#:                parameter or rule there, update PARAMS / geometry() here to match.
+#: Loaded by    : A browser. Open directly for preview and commands; serve the repo
+#:                over http (python3 -m http.server) to build STLs in the page.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blank Panel Configurator</title>
+<meta name="description" content="Configure a 3D-printable Eurorack blank panel from 1 to 50 HP and export the STL.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+@font-face {
+  font-family: "DA Watermark";
+  src: url("fonts/BarlowCondensed-Bold.ttf") format("truetype");
+  font-weight: 700;
+}
+
+:root {
+  --alu: #D3D6D1;
+  --alu-hi: #E3E5E1;
+  --rail: #A9AEAA;
+  --rail-deep: #8C918D;
+  --ink: #1F2427;
+  --ink-soft: #4F575B;
+  --ink-faint: #7C8488;
+  --pla: #2B2F32;
+  --pla-edge: #3D4246;
+  --pla-rib: #474D51;
+  --pla-deboss: #1D2023;
+  --module: #E9EBE7;
+  --module-ink: #3A4044;
+  --signal: #EDB21F;
+  --signal-ink: #6B4D00;
+  --error: #B23A26;
+  --sheet: #DCDFDA;
+  --line: rgba(31, 36, 39, .16);
+  --code-bg: #C6CAC4;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --alu: #1B1F22;
+    --alu-hi: #252A2E;
+    --rail: #5C6266;
+    --rail-deep: #474C50;
+    --ink: #E4E6E2;
+    --ink-soft: #B3B9B6;
+    --ink-faint: #858C8F;
+    --pla: #34393D;
+    --pla-edge: #4A5055;
+    --pla-rib: #586066;
+    --pla-deboss: #24282B;
+    --module: #8D928F;
+    --module-ink: #23272A;
+    --signal: #F2BC2E;
+    --signal-ink: #F2BC2E;
+    --error: #F07A62;
+    --sheet: #22272A;
+    --line: rgba(228, 230, 226, .14);
+    --code-bg: #2C3236;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --alu: #1B1F22; --alu-hi: #252A2E; --rail: #5C6266; --rail-deep: #474C50;
+  --ink: #E4E6E2; --ink-soft: #B3B9B6; --ink-faint: #858C8F;
+  --pla: #34393D; --pla-edge: #4A5055; --pla-rib: #586066; --pla-deboss: #24282B;
+  --module: #8D928F; --module-ink: #23272A; --signal: #F2BC2E; --signal-ink: #F2BC2E;
+  --error: #F07A62; --sheet: #22272A; --line: rgba(228, 230, 226, .14); --code-bg: #2C3236;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--alu);
+  color: var(--ink);
+  font: 400 17px/1.55 "Barlow", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+code, kbd, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .86em; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 720px) { .wrap { padding: 0 32px; } }
+
+/* ---------------------------------------------------------------- masthead */
+.masthead {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+  padding: 20px 0 0;
+  font: 600 18px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: .02em;
+}
+.masthead .brand { font-weight: 700; font-size: 20px; letter-spacing: .06em; }
+.masthead nav { display: flex; gap: 20px; font-weight: 500; }
+@media (max-width: 520px) { .masthead { flex-wrap: wrap; } .masthead nav { width: 100%; gap: 18px; } }
+.masthead nav a { text-decoration: none; color: var(--ink-soft); }
+.masthead nav a:hover { color: var(--ink); text-decoration: underline; }
+
+/* ---------------------------------------------------------------- hero */
+.hero { padding: 40px 0 8px; }
+.hero-grid { display: grid; gap: 28px; }
+@media (min-width: 980px) {
+  .hero-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); align-items: end; gap: 48px; }
+}
+.hero h1 {
+  margin: 0;
+  font: 700 clamp(44px, 7.4vw, 96px)/.92 "Barlow Condensed", sans-serif;
+  letter-spacing: -.01em;
+  max-width: 11ch;
+}
+.hero .lede { margin: 18px 0 0; max-width: 52ch; color: var(--ink-soft); font-size: 18px; }
+
+.hp-dial { display: grid; gap: 10px; }
+.hp-readout { display: flex; align-items: flex-end; gap: 14px; }
+.hp-big {
+  font: 700 clamp(96px, 14vw, 168px)/.8 "Barlow Condensed", sans-serif;
+  letter-spacing: -.03em;
+  min-width: 2ch; text-align: right;
+}
+.hp-unit { font: 600 34px/1 "Barlow Condensed", sans-serif; padding-bottom: 6px; }
+.hp-mm { color: var(--ink-soft); padding-bottom: 10px; line-height: 1.3; }
+.hp-mm strong { color: var(--ink); font-weight: 600; }
+.hp-controls { display: flex; gap: 10px; align-items: center; }
+.hp-controls input[type=range] { flex: 1; }
+.step {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+  font: 600 24px/1 "Barlow Condensed", sans-serif; cursor: pointer;
+}
+.step:hover { background: var(--ink); color: var(--alu); }
+.step:disabled { opacity: .3; cursor: default; background: transparent; color: var(--ink); }
+
+.case-row { margin-top: 36px; }
+.case-row svg { display: block; width: 100%; height: auto; }
+.case-caption { margin: 10px 0 0; color: var(--ink-faint); font-size: 14px; }
+
+/* ---------------------------------------------------------------- workbench */
+.bench { padding: 64px 0 24px; }
+.section-head { max-width: 62ch; margin-bottom: 28px; }
+.section-head h2 {
+  margin: 0;
+  font: 700 clamp(34px, 4.4vw, 52px)/1 "Barlow Condensed", sans-serif;
+}
+.section-head p { margin: 12px 0 0; color: var(--ink-soft); }
+
+.bench-grid { display: grid; gap: 32px; }
+@media (min-width: 980px) {
+  .bench-grid { grid-template-columns: minmax(0, 1fr) 430px; align-items: start; gap: 40px; }
+  .sheet { position: sticky; top: 16px; }
+}
+
+.sheet {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 18px 18px 14px;
+}
+.sheet-status {
+  display: flex; flex-wrap: wrap; gap: 6px 22px;
+  font-size: 15px; color: var(--ink-soft);
+  padding-bottom: 14px; border-bottom: 1px solid var(--line);
+}
+.sheet-status b { color: var(--ink); font-weight: 600; }
+.sheet-status .warn { color: var(--error); font-weight: 600; }
+.views { display: flex; flex-wrap: wrap; gap: 18px 28px; justify-content: center; align-items: flex-start; padding-top: 16px; min-height: 200px; }
+.views.stack { display: grid; grid-template-columns: auto auto; justify-content: center; }
+.views.stack .v-front { grid-column: 1; grid-row: 1; }
+.views.stack .v-back { grid-column: 1; grid-row: 2; }
+.views.stack .v-side { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.view { margin: 0; }
+.view svg { display: block; overflow: visible; }
+.view figcaption { font-size: 14px; color: var(--ink-faint); text-align: center; margin-top: 4px; }
+.view figcaption b { color: var(--ink-soft); font-weight: 600; }
+.sheet-note { margin: 12px 0 0; font-size: 14px; color: var(--ink-faint); }
+
+/* drawing styles */
+.d-plate { fill: var(--pla); }
+.d-plate-edge { fill: none; stroke: var(--pla-edge); stroke-width: .35; }
+.d-hole { fill: var(--sheet); }
+.d-rib { fill: var(--pla-rib); }
+.d-flange { fill: var(--pla-rib); }
+.d-wm { fill: var(--pla-deboss); font-family: "DA Watermark", "Barlow Condensed", sans-serif; font-weight: 700; }
+.d-keepout { fill: none; }
+.d-dim { stroke: var(--ink-faint); stroke-width: .3; fill: none; }
+.d-dimtext { fill: var(--ink-soft); font: 500 4.2px "Barlow", sans-serif; }
+.d-hidden { fill: none; stroke: var(--ink-faint); stroke-width: .35; stroke-dasharray: 1.2 1; }
+.d-face { stroke: var(--ink-faint); stroke-width: .3; }
+
+.dim { opacity: 0; transition: opacity .15s; }
+.dim.always { opacity: .85; }
+.hl { transition: fill .15s, stroke .15s; }
+
+.sheet[data-focus="width"] .hl-width,
+.sheet[data-focus="thickness"] .hl-thickness,
+.sheet[data-focus="chamfer"] .hl-chamfer,
+.sheet[data-focus="holes"] .hl-holes,
+.sheet[data-focus="support"] .hl-support,
+.sheet[data-focus="ribdepth"] .hl-ribdepth,
+.sheet[data-focus="rail"] .hl-rail,
+.sheet[data-focus="flanges"] .hl-flanges,
+.sheet[data-focus="flangedepth"] .hl-flangedepth,
+.sheet[data-focus="profile"] .hl-profile,
+.sheet[data-focus="watermark"] .hl-watermark { fill: var(--signal); }
+.sheet[data-focus="chamfer"] .hl-chamfer-line,
+.sheet[data-focus="width"] .hl-width-line { stroke: var(--signal); stroke-width: .8; }
+.sheet[data-focus="rail"] .d-keepout.hl-rail { fill: var(--signal); opacity: .28; }
+.sheet[data-focus="width"] .dim-width,
+.sheet[data-focus="thickness"] .dim-thickness,
+.sheet[data-focus="holes"] .dim-holes,
+.sheet[data-focus="rail"] .dim-rail,
+.sheet[data-focus="ribdepth"] .dim-ribdepth,
+.sheet[data-focus="flangedepth"] .dim-flangedepth,
+.sheet[data-focus="profile"] .dim-profile,
+.sheet[data-focus="watermark"] .dim-watermark,
+.sheet[data-focus="support"] .dim-support { opacity: 1; }
+.sheet[data-focus] .dim:not(.always) .d-dim,
+.sheet[data-focus="width"] .dim-width .d-dim { stroke: var(--signal-ink); }
+.sheet[data-focus] .dim:not(.always) .d-dimtext,
+.sheet[data-focus="width"] .dim-width .d-dimtext { fill: var(--ink); font-weight: 600; }
+
+/* ---------------------------------------------------------------- controls */
+.controls { display: grid; gap: 14px; }
+.group {
+  border: 0; margin: 0; padding: 0;
+  border-top: 2px solid var(--ink);
+}
+.group legend {
+  float: left; width: 100%; padding: 12px 0 2px;
+  font: 700 26px/1.1 "Barlow Condensed", sans-serif;
+}
+.group legend + * { clear: both; }
+.group-intro { margin: 0 0 6px; font-size: 15px; color: var(--ink-soft); }
+.param {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+  padding: 12px 10px; margin: 0 -10px;
+  border-radius: 4px;
+  border-left: 3px solid transparent;
+  transition: background .15s, border-color .15s;
+}
+.param:hover, .param:focus-within { background: var(--alu-hi); border-left-color: var(--signal); }
+.param.na { opacity: .5; }
+.param label, .param .plabel { font-weight: 600; font-size: 16px; }
+.param .pname { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; color: var(--ink-faint); font-weight: 400; margin-left: 6px; }
+.param .val { display: flex; align-items: center; gap: 6px; justify-self: end; }
+.param .unit { color: var(--ink-faint); font-size: 14px; min-width: 2ch; }
+.param .help { grid-column: 1 / -1; margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink-soft); }
+.param .help .changed { color: var(--signal-ink); font-weight: 600; }
+.param .wide { grid-column: 1 / -1; }
+
+input[type=number] {
+  width: 76px; padding: 6px 8px;
+  font: 500 16px "Barlow", sans-serif; font-variant-numeric: tabular-nums;
+  color: var(--ink); background: var(--alu); border: 1px solid var(--rail); border-radius: 3px;
+  text-align: right;
+}
+input[type=range] {
+  -webkit-appearance: none; appearance: none; background: transparent; height: 28px; margin: 0; width: 100%;
+}
+input[type=range]::-webkit-slider-runnable-track { height: 4px; background: var(--rail); border-radius: 2px; }
+input[type=range]::-moz-range-track { height: 4px; background: var(--rail); border-radius: 2px; }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%;
+  background: var(--ink); border: 3px solid var(--alu);
+}
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 3px solid var(--alu); }
+input[type=range]:focus-visible { outline-offset: 0; }
+
+.switch { position: relative; width: 46px; height: 26px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 13px; background: var(--rail); transition: background .15s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--alu); transition: transform .15s; }
+.switch input:checked + span { background: var(--ink); }
+.switch input:checked + span::after { transform: translateX(20px); }
+.switch input:focus-visible + span { outline: 3px solid var(--signal); outline-offset: 2px; }
+
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg label {
+  position: relative; display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border: 1px solid var(--rail); border-radius: 3px; cursor: pointer;
+  font-weight: 500; font-size: 15px;
+}
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg label:has(input:checked) { background: var(--ink); color: var(--alu); border-color: var(--ink); }
+.seg label:has(input:focus-visible) { outline: 3px solid var(--signal); outline-offset: 2px; }
+.seg.patterns { display: grid; grid-template-columns: repeat(3, 1fr); }
+.seg.patterns label { flex-direction: column; padding: 8px 4px 6px; gap: 4px; font-size: 14px; }
+.seg.patterns svg { width: 44px; height: 44px; display: block; }
+.seg.patterns .sw-bg { fill: var(--alu); }
+.seg.patterns .sw-rib { fill: var(--ink-soft); }
+.seg.patterns label:has(input:checked) .sw-bg { fill: var(--ink); }
+.seg.patterns label:has(input:checked) .sw-rib { fill: var(--alu); }
+
+.reset-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 6px; border-top: 2px solid var(--ink); }
+.reset-row p { margin: 0; font-size: 14px; color: var(--ink-faint); }
+
+button.btn {
+  font: 600 16px/1 "Barlow", sans-serif;
+  padding: 12px 18px; border-radius: 3px; cursor: pointer;
+  border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+}
+button.btn:hover { background: var(--ink); color: var(--alu); }
+button.btn.primary { background: var(--signal); border-color: var(--signal); color: #1F2427; }
+button.btn.primary:hover { filter: brightness(1.06); background: var(--signal); color: #1F2427; }
+button.btn:disabled { opacity: .45; cursor: default; }
+button.btn.small { padding: 8px 12px; font-size: 14px; }
+
+/* ---------------------------------------------------------------- export */
+.export { padding: 56px 0 40px; }
+.ways { display: grid; gap: 0; border-top: 2px solid var(--ink); }
+.way { display: grid; gap: 14px 40px; padding: 26px 0 30px; border-bottom: 1px solid var(--line); }
+@media (min-width: 900px) { .way { grid-template-columns: 300px minmax(0, 1fr); } }
+.way h3 { margin: 0; font: 700 28px/1.05 "Barlow Condensed", sans-serif; }
+.way .why { margin: 8px 0 0; color: var(--ink-soft); font-size: 15.5px; }
+.way ol, .way ul { margin: 0 0 12px; padding-left: 20px; }
+.way li { margin: 4px 0; }
+.cmd {
+  position: relative; margin: 0 0 12px;
+  background: var(--code-bg); border-radius: 4px;
+  padding: 14px 16px; padding-right: 92px;
+  overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+  line-height: 1.5;
+}
+.cmd code { font-size: 14px; }
+.copy { position: absolute; top: 8px; right: 8px; }
+.build-out { margin-top: 12px; font-size: 15px; }
+.build-out[data-state="error"] { color: var(--error); }
+.build-out pre { max-height: 180px; overflow: auto; background: var(--code-bg); padding: 10px 12px; border-radius: 4px; color: var(--ink-soft); font-size: 12.5px; white-space: pre-wrap; }
+.notice { border-left: 3px solid var(--signal); padding: 4px 0 4px 14px; margin: 0 0 14px; color: var(--ink-soft); font-size: 15.5px; }
+
+/* ---------------------------------------------------------------- reference */
+.ref { padding: 24px 0 72px; }
+.ref-grid { display: grid; gap: 28px 48px; }
+@media (min-width: 900px) { .ref-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ref h3 { margin: 0 0 6px; font: 700 24px/1.1 "Barlow Condensed", sans-serif; }
+.ref p { margin: 0 0 8px; color: var(--ink-soft); font-size: 15.5px; max-width: 46ch; }
+.ref dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 15.5px; }
+.ref dt { color: var(--ink-soft); }
+.ref dd { margin: 0; font-weight: 600; }
+footer { padding: 20px 0 32px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <span class="brand">DORMANT AUDIO</span>
+    <nav aria-label="Page sections">
+      <a href="#bench">Adjust</a>
+      <a href="#export">Get the STL</a>
+      <a href="#reference">Reference</a>
+    </nav>
+  </header>
+
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-grid">
+      <div>
+        <h1 id="hero-title">Fill the gap in your case.</h1>
+        <p class="lede">This page builds a 3D-printable Eurorack blank panel in any width from 1 to 50 HP. Pick the width, decide how stiff it should be, check the drawing, then export the STL for your slicer.</p>
+      </div>
+      <div class="hp-dial">
+        <div class="hp-readout" aria-live="polite">
+          <span class="hp-big" id="hp-big">4</span>
+          <span class="hp-unit">HP</span>
+          <span class="hp-mm" id="hp-mm"></span>
+        </div>
+        <div class="hp-controls">
+          <button class="step" type="button" id="hp-dec" aria-label="One HP narrower">−</button>
+          <label class="visually-hidden" for="hp-range">Panel width in HP</label>
+          <input type="range" id="hp-range" min="1" max="50" step="1">
+          <button class="step" type="button" id="hp-inc" aria-label="One HP wider">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="case-row">
+      <svg id="case-svg" role="img" aria-label="Your blank panel shown in an 84 HP case row between other modules"></svg>
+      <p class="case-caption" id="case-caption"></p>
+    </div>
+  </section>
+
+  <section class="bench" id="bench" aria-labelledby="bench-title">
+    <div class="section-head">
+      <h2 id="bench-title">Adjust the panel</h2>
+      <p>Every setting from the model, in the same groups as OpenSCAD's Customizer. Point at a setting or tab to it, and the drawing marks in yellow the part it changes.</p>
+    </div>
+    <div class="bench-grid">
+      <div class="sheet" id="sheet">
+        <div class="sheet-status" id="status" aria-live="polite"></div>
+        <div class="views" id="views">
+          <figure class="view v-front"><svg id="v-front" role="img" aria-label="Front of the panel"></svg><figcaption><b>Front</b>, as seen in the case</figcaption></figure>
+          <figure class="view v-back"><svg id="v-back" role="img" aria-label="Back of the panel"></svg><figcaption><b>Back</b>, facing up on the bed</figcaption></figure>
+          <figure class="view v-side"><svg id="v-side" role="img" aria-label="Side section of the panel"></svg><figcaption><b>Side</b> section</figcaption></figure>
+        </div>
+        <p class="sheet-note">All three views share one scale, in millimetres. The drawing follows the model's layout rules; OpenSCAD makes the final shape.</p>
+      </div>
+      <form class="controls" id="controls" autocomplete="off" onsubmit="return false"></form>
+    </div>
+  </section>
+
+  <section class="export" id="export" aria-labelledby="export-title">
+    <div class="section-head">
+      <h2 id="export-title">Get the STL</h2>
+      <p>Pick whichever suits you. All three give the same file, because they all run <code>eurorack_blank.scad</code> with the settings above.</p>
+    </div>
+    <div class="ways">
+      <div class="way">
+        <div>
+          <h3>Build it here</h3>
+          <p class="why">This runs OpenSCAD in your browser. The first build downloads about 11 MB and can take a minute for wide panels.</p>
+        </div>
+        <div>
+          <p class="notice" id="serve-notice" hidden>Your browser won't let a page opened from disk read the model file. In the repo folder, run <code>python3 -m http.server</code>, then open <a href="http://localhost:8000/configurator.html">localhost:8000/configurator.html</a>. Your settings move with the link.</p>
+          <button class="btn primary" type="button" id="build">Build and download STL</button>
+          <div class="build-out" id="build-out" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="way">
+        <div>
+          <h3>Run one command</h3>
+          <p class="why">This needs OpenSCAD on your computer (<code>brew install openscad</code>). It's the most reliable way. Run it from the repo folder.</p>
+        </div>
+        <div>
+          <pre class="cmd"><code id="cmd"></code><button class="btn small copy" type="button" data-copy="cmd">Copy</button></pre>
+          <p class="why" id="cmd-note"></p>
+        </div>
+      </div>
+      <div class="way">
+        <div>
+          <h3>Open it in the Customizer</h3>
+          <p class="why">This saves your settings as a preset that you can open in OpenSCAD and keep adjusting there.</p>
+        </div>
+        <div>
+          <ol>
+            <li>Download the preset, and save it next to <code>eurorack_blank.scad</code> as <code>eurorack_blank.json</code>.</li>
+            <li>Open <code>eurorack_blank.scad</code>, choose <b>Window → Customizer</b>, and pick <b id="preset-name"></b> from the preset menu.</li>
+            <li>Press F6 to render, then F7 to export the STL.</li>
+          </ol>
+          <button class="btn" type="button" id="dl-preset">Download preset</button>
+          <p class="why" style="margin-top:14px">From the command line, the same preset works with:</p>
+          <pre class="cmd"><code id="cmd-preset"></code><button class="btn small copy" type="button" data-copy="cmd-preset">Copy</button></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ref" id="reference" aria-labelledby="ref-title">
+    <div class="section-head"><h2 id="ref-title">Reference</h2></div>
+    <div class="ref-grid">
+      <div>
+        <h3>Doepfer A-100 dimensions</h3>
+        <dl>
+          <dt>Height</dt><dd>128.5 mm (3U)</dd>
+          <dt>1 HP</dt><dd>5.08 mm</dd>
+          <dt>Width</dt><dd>HP × 5.08 mm, minus clearance</dd>
+          <dt>Holes from top and bottom</dt><dd>3 mm</dd>
+          <dt>Holes from left</dt><dd>7.5 mm</dd>
+          <dt>Second column</dt><dd>7.5 + (HP − 3) × 5.08 mm</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>Why it stops at 50 HP</h3>
+        <p>The limit comes from the printer, not from Eurorack. The Bambu Lab X2D prints 256 mm wide, and a 50 HP panel is 253.7 mm. With both nozzles the usable width is 235.5 mm, so set the bed width to that and the limit drops to 46 HP.</p>
+      </div>
+      <div>
+        <h3>Before you print</h3>
+        <p>The STL comes out face down, so the face gets the plate finish. Print a 4 HP panel first and test it next to a real module. If it's tight, increase the width clearance.</p>
+        <p>The README has slicer settings for PLA Basic on a Cool Plate SuperTack.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>Made from <code>eurorack_blank.scad</code>. The watermark is set in Barlow Condensed under the SIL Open Font License.</footer>
+</div>
+
+<script>
+"use strict";
+// ======================================================================
+// Parameters. Mirror of the Customizer section of eurorack_blank.scad.
+// hl: which drawing feature lights up while the setting has focus.
+// when: the setting only applies if this returns true.
+// ======================================================================
+const PARAMS = [
+  { group: "Panel", intro: "Size and the plate itself." },
+  { key: "hp", type: "int", min: 1, max: 50, step: 1, def: 4, unit: "HP", label: "Width", hl: "width",
+    help: "Each HP is 5.08 mm. You can also set this with the big dial at the top." },
+  { key: "thickness", type: "num", min: 1.2, max: 4, step: 0.1, def: 2.0, unit: "mm", label: "Plate thickness", hl: "thickness",
+    help: "Keep it at 2 mm so the face sits flush with your other modules. Stiffening goes on the back, not into a thicker plate." },
+  { key: "width_clearance", type: "num", min: 0, max: 1, step: 0.05, def: 0.3, unit: "mm", label: "Width clearance", hl: "width",
+    help: "How much narrower than nominal the panel is, so it doesn't rub its neighbours. Increase it if a test print is tight." },
+  { key: "front_chamfer", type: "num", min: 0, max: 1, step: 0.1, def: 0.4, unit: "mm", label: "Face chamfer", hl: "chamfer",
+    help: "A small bevel on the face edges. The face prints against the bed, and the bevel hides the slight bulge there (elephant's foot)." },
+
+  { group: "Mounting holes", intro: "Where the screws go. The positions follow the Doepfer spec." },
+  { key: "hole_diameter", type: "num", min: 2.5, max: 4, step: 0.1, def: 3.2, unit: "mm", label: "Hole diameter", hl: "holes",
+    help: "3.2 mm clears an M3 screw." },
+  { key: "hole_slot", type: "num", min: 0, max: 6, step: 0.5, def: 2.0, unit: "mm", label: "Slot length", hl: "holes",
+    help: "Stretches each hole sideways to allow for rail tolerances. Set it to 0 for round holes. On narrow panels the slot is shortened to keep at least 0.8 mm of plastic beside it." },
+  { key: "four_holes_min_hp", type: "int", min: 3, max: 51, step: 1, def: 10, unit: "HP", label: "Four holes from", hl: "holes",
+    help: "At this width and above, a second column of holes is added. 51 means never." },
+
+  { group: "Back support", intro: "A stiffening pattern on the back, kept clear of the rails. Wide printed panels flex without it." },
+  { key: "support", type: "enum", def: "isogrid", label: "Pattern", hl: "support", patterns: true,
+    options: ["none", "ribs", "grid", "diamond", "isogrid", "honeycomb"],
+    optHelp: {
+      none: "No pattern. The back stays flat apart from any side flanges.",
+      ribs: "Vertical ribs, spaced evenly. Simple and quick to print.",
+      grid: "Square cells. Stiff in both directions.",
+      diamond: "Two sets of diagonal ribs. Good at resisting twist.",
+      isogrid: "Triangular cells, as used on aerospace panels. One set of ribs runs straight from rail to rail; the diagonals resist twist.",
+      honeycomb: "Hexagonal cells. Strong and light, and good-looking through translucent filament."
+    } },
+  { key: "support_min_hp", type: "int", min: 1, max: 50, step: 1, def: 6, unit: "HP", label: "Support from", hl: "support",
+    help: "Panels narrower than this stay flat on the back, with no pattern or flanges." },
+  { key: "support_border", type: "bool", def: true, label: "Frame", hl: "support", when: p => p.support !== "none",
+    help: "Closes the pattern with a wall around its edge. Ribs always get one." },
+  { key: "rib_height", type: "num", min: 1, max: 8, step: 0.5, def: 3.0, unit: "mm", label: "Rib depth", hl: "ribdepth", when: p => p.support !== "none",
+    help: "How far the pattern stands off the back. With the arched profile, this is the depth at mid-span." },
+  { key: "rib_width", type: "num", min: 0.8, max: 4, step: 0.2, def: 1.2, unit: "mm", label: "Rib thickness", hl: "support", when: p => p.support !== "none",
+    help: "The wall thickness of the pattern." },
+  { key: "cell_size", type: "num", min: 5, max: 60, step: 1, def: 20, unit: "mm", label: "Cell size", hl: "support", when: p => p.support !== "none",
+    help: "The pattern's pitch: the widest gap between ribs, a grid square, a triangle's side, or a hexagon across the flats. Smaller is stiffer and heavier." },
+  { key: "diamond_angle", type: "num", min: 20, max: 80, step: 5, def: 60, unit: "°", label: "Diamond angle", hl: "support", when: p => p.support === "diamond",
+    help: "How steep the diamond ribs are, measured from horizontal. Only used by the diamond pattern." },
+  { key: "hex_rotate", type: "bool", def: false, label: "Turn cells 90°", hl: "support", when: p => p.support === "honeycomb",
+    help: "Rotates the hexagons. Only used by the honeycomb pattern." },
+  { key: "rail_clearance", type: "num", min: 6, max: 15, step: 0.5, def: 10.0, unit: "mm", label: "Rail clearance", hl: "rail",
+    help: "Keeps the support and flanges this far from the top and bottom edges, so they never touch the rails." },
+
+  { group: "Side flanges", intro: "The panel is held only at the rails, so it bends like a plank between them. Deep walls running that way add the most stiffness for the least plastic." },
+  { key: "side_flanges", type: "bool", def: true, label: "Side flanges", hl: "flanges",
+    help: "Adds walls down both long edges, inset 0.5 mm so they never touch the neighbouring modules." },
+  { key: "flange_height", type: "num", min: 2, max: 15, step: 0.5, def: 6.0, unit: "mm", label: "Flange depth", hl: "flangedepth", when: p => p.side_flanges,
+    help: "How far the flanges stand off the back. With the arched profile, this is the depth at mid-span." },
+  { key: "flange_width", type: "num", min: 0.8, max: 4, step: 0.2, def: 1.6, unit: "mm", label: "Flange thickness", hl: "flanges", when: p => p.side_flanges,
+    help: "The wall thickness of each flange." },
+
+  { group: "Profile", intro: "How the depth of the support and flanges changes from rail to rail." },
+  { key: "profile", type: "enum", def: "arch", label: "Profile", hl: "profile", options: ["arch", "flat"],
+    optHelp: {
+      arch: "Deepest at mid-span, where a plank held at both ends bends most, and shallower toward the rails. Plastic goes where it does the most good.",
+      flat: "The same depth all the way along."
+    } },
+  { key: "arch_edge_ratio", type: "num", min: 0.1, max: 1, step: 0.05, def: 0.5, unit: "×", label: "Depth at the rails", hl: "profile", when: p => p.profile === "arch",
+    help: "The arch's depth at the rail ends, as a fraction of its depth at mid-span." },
+
+  { group: "Watermark", intro: "A quiet DORMANT AUDIO debossed into the face, bottom right." },
+  { key: "watermark", type: "bool", def: true, label: "Watermark", hl: "watermark",
+    help: "Turn it off for a plain face." },
+  { key: "watermark_size", type: "num", min: 2.5, max: 8, step: 0.25, def: 3.5, unit: "mm", label: "Text size", hl: "watermark", when: p => p.watermark,
+    help: "Roughly the height of the capitals." },
+  { key: "watermark_min_size", type: "num", min: 2, max: 5, step: 0.25, def: 3.0, unit: "mm", label: "Smallest text", hl: "watermark", when: p => p.watermark,
+    help: "On narrow panels the text shrinks to fit, but never below this size. If it would need to, the panel gets no watermark." },
+  { key: "watermark_depth", type: "num", min: 0.1, max: 1, step: 0.1, def: 0.4, unit: "mm", label: "Depth", hl: "watermark", when: p => p.watermark,
+    help: "Keep it a multiple of your layer height: 0.4 mm is two 0.2 mm layers." },
+  { key: "watermark_layout", type: "enum", def: "two lines", label: "Layout", hl: "watermark", when: p => p.watermark,
+    options: ["two lines", "one line", "auto"],
+    optHelp: {
+      "two lines": "DORMANT over AUDIO.",
+      "one line": "DORMANT AUDIO on one line. It shrinks a lot on narrow panels.",
+      auto: "One line if it fits at full size, otherwise two."
+    } },
+  { key: "watermark_margin", type: "num", min: 0.5, max: 5, step: 0.25, def: 1.5, unit: "mm", label: "Right margin", hl: "watermark", when: p => p.watermark,
+    help: "The gap between the text and the right edge." },
+  { key: "watermark_from_bottom", type: "num", min: 6.5, max: 40, step: 0.5, def: 7.0, unit: "mm", label: "Height above bottom", hl: "watermark", when: p => p.watermark,
+    help: "The height of the bottom line's baseline. 6.5 mm or more keeps the text clear of the screw heads." },
+
+  { group: "Printer", intro: "Used only to check that the panel fits." },
+  { key: "bed_x", type: "num", min: 100, max: 400, step: 0.5, def: 256, unit: "mm", label: "Bed width", hl: "width", noRange: true,
+    help: "256 mm for the X2D's main nozzle. Use 235.5 mm when printing with both nozzles." },
+  { key: "bed_y", type: "num", min: 100, max: 400, step: 0.5, def: 256, unit: "mm", label: "Bed depth", hl: "width", noRange: true,
+    help: "The panel can lie in either direction, so the larger of the two sets the widest panel." },
+];
+const P_LIST = PARAMS.filter(p => p.key);
+const P_BY = Object.fromEntries(P_LIST.map(p => [p.key, p]));
+const DEFAULTS = Object.fromEntries(P_LIST.map(p => [p.key, p.def]));
+
+// Constants from the [Hidden] section of the .scad.
+const HP_MM = 5.08, PANEL_H = 128.5, HOLE_EDGE_Y = 3.0, HOLE_EDGE_X = 7.5, SUP_INSET = 0.5;
+// Barlow Condensed Bold metrics at size 1, measured with OpenSCAD's textmetrics().
+const WM = {
+  ink: { "DORMANT": 4.67284, "AUDIO": 2.90215, "DORMANT AUDIO": 7.90053 },
+  adv: { "DORMANT": 4.76668, "AUDIO": 2.9639, "DORMANT AUDIO": 8.00836 },
+  em: 1.38889, lead: 1.35
+};
+
+let state = { ...DEFAULTS };
+
+// ======================================================================
+// Geometry. A JS mirror of the layout rules in eurorack_blank.scad.
+// ======================================================================
+function geometry(p) {
+  const w = p.hp * HP_MM - p.width_clearance;
+  const bedMax = Math.max(p.bed_x, p.bed_y);
+  const maxHp = Math.floor((bedMax + p.width_clearance) / HP_MM);
+  const errors = [];
+  if (PANEL_H > Math.min(p.bed_x, p.bed_y)) errors.push("The bed is smaller than a 3U panel's 128.5 mm height.");
+  if (w > bedMax) errors.push(`${p.hp} HP is ${fmt(w)} mm wide, more than the ${fmt(bedMax)} mm bed. The widest that fits is ${maxHp} HP.`);
+
+  const holeXsFront = w < 2 * HOLE_EDGE_X ? [w / 2]
+    : p.hp >= p.four_holes_min_hp ? [HOLE_EDGE_X, HOLE_EDGE_X + (p.hp - 3) * HP_MM]
+    : [HOLE_EDGE_X];
+  const slotLen = x => Math.max(0, Math.min(p.hole_slot, 2 * (Math.min(x, w - x) - p.hole_diameter / 2 - 0.8)));
+
+  const sx0 = SUP_INSET, sx1 = w - SUP_INSET, sy0 = p.rail_clearance, sy1 = PANEL_H - p.rail_clearance;
+  const sc = [(sx0 + sx1) / 2, (sy0 + sy1) / 2];
+  const R = Math.hypot(sx1 - sx0, sy1 - sy0) / 2 + p.cell_size;
+
+  const hasSupport = p.support !== "none" && p.hp >= p.support_min_hp;
+  const hasFlanges = p.side_flanges && p.hp >= p.support_min_hp;
+
+  // watermark
+  const avail = w - 2 * p.watermark_margin;
+  const one = WM.ink["DORMANT AUDIO"] * p.watermark_size;
+  const two = Math.max(WM.ink["DORMANT"], WM.ink["AUDIO"]) * p.watermark_size;
+  const lines = p.watermark_layout === "one line" ? 1 : p.watermark_layout === "two lines" ? 2 : (one <= avail ? 1 : 2);
+  const scale = Math.min(1, avail / (lines === 1 ? one : two));
+  const wmSize = p.watermark_size * scale;
+  const hasWm = p.watermark && wmSize >= p.watermark_min_size;
+
+  const depthAt = (y, peak) => {
+    if (p.profile === "flat") return peak;
+    const t = (y - sc[1]) / ((sy1 - sy0) / 2);
+    return peak * (p.arch_edge_ratio + (1 - p.arch_edge_ratio) * (1 - t * t));
+  };
+
+  return { w, maxHp, errors, holeXsFront, slotLen, sx0, sx1, sy0, sy1, sc, R,
+           hasSupport, hasFlanges, lines, wmSize, hasWm, depthAt };
+}
+
+// ---------------------------------------------------------------- formatting
+function fmt(n, d = 2) { return String(Number((+n).toFixed(d))); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ---------------------------------------------------------------- lattice
+// Returns SVG for the support pattern in model coordinates (y up).
+// Mirrors lattice_2d(): an oversized lattice, clipped to the support region.
+function latticeSVG(p, g, cls) {
+  const out = [];
+  const rect = (x, y, w, h, extra = "") => `<rect x="${fmt(x, 3)}" y="${fmt(y, 3)}" width="${fmt(w, 3)}" height="${fmt(h, 3)}" ${extra}/>`;
+  const ribFamily = (angle, pitch) => {
+    const n = Math.ceil(g.R / pitch);
+    const rs = [];
+    for (let i = -n; i <= n; i++) rs.push(rect(-g.R, i * pitch - p.rib_width / 2, 2 * g.R, p.rib_width));
+    return `<g transform="translate(${fmt(g.sc[0], 3)} ${fmt(g.sc[1], 3)}) rotate(${angle})">${rs.join("")}</g>`;
+  };
+  const fitted = vertical => {
+    const len = vertical ? g.sy1 - g.sy0 : g.sx1 - g.sx0;
+    const span = (vertical ? g.sx1 - g.sx0 : g.sy1 - g.sy0) - p.rib_width;
+    const n = Math.max(0, Math.ceil(span / p.cell_size) - 1);
+    const rs = [];
+    for (let i = 1; i <= n; i++) {
+      rs.push(vertical ? rect(g.sx0 + i * span / (n + 1), g.sy0, p.rib_width, len)
+                       : rect(g.sx0, g.sy0 + i * span / (n + 1), len, p.rib_width));
+    }
+    return rs.join("");
+  };
+  const s = p.support;
+  if (s === "ribs") out.push(fitted(true));
+  else if (s === "grid") out.push(fitted(true), fitted(false));
+  else if (s === "diamond") out.push(ribFamily(p.diamond_angle, p.cell_size), ribFamily(-p.diamond_angle, p.cell_size));
+  else if (s === "isogrid") for (const a of [90, 30, -30]) out.push(ribFamily(a, p.cell_size * Math.sqrt(3) / 2));
+  else if (s === "honeycomb") {
+    const pp = p.cell_size, dx = pp * Math.sqrt(3) / 2;
+    const nx = Math.ceil(g.R / dx), ny = Math.ceil(g.R / pp) + 1;
+    const r = (pp - p.rib_width) / Math.sqrt(3);
+    const hex = [0, 1, 2, 3, 4, 5].map(k => `${fmt(r * Math.cos(k * Math.PI / 3), 3)},${fmt(r * Math.sin(k * Math.PI / 3), 3)}`).join(" ");
+    const id = "hx" + cls.replace(/\W/g, "");
+    const cells = [];
+    for (let i = -nx; i <= nx; i++) for (let j = -ny; j <= ny; j++) {
+      const cx = i * dx, cy = j * pp + (i % 2 === 0 ? 0 : pp / 2);
+      if (Math.hypot(cx, cy) > g.R + pp) continue;
+      cells.push(`<polygon points="${hex}" transform="translate(${fmt(cx, 3)} ${fmt(cy, 3)})" fill="#000"/>`);
+    }
+    out.push(`<mask id="${id}" maskUnits="userSpaceOnUse" x="-1000" y="-1000" width="2000" height="2000">` +
+      `<rect x="-1000" y="-1000" width="2000" height="2000" fill="#fff"/>` +
+      `<g transform="translate(${fmt(g.sc[0], 3)} ${fmt(g.sc[1], 3)}) rotate(${p.hex_rotate ? 90 : 0})">${cells.join("")}</g></mask>` +
+      rect(g.sc[0] - g.R, g.sc[1] - g.R, 2 * g.R, 2 * g.R, `mask="url(#${id})"`));
+  }
+  if (p.support_border || s === "ribs") {
+    const bw = p.rib_width, W = g.sx1 - g.sx0, H = g.sy1 - g.sy0;
+    out.push(`<path fill-rule="evenodd" d="M${fmt(g.sx0, 3)} ${fmt(g.sy0, 3)}h${fmt(W, 3)}v${fmt(H, 3)}h${fmt(-W, 3)}z M${fmt(g.sx0 + bw, 3)} ${fmt(g.sy0 + bw, 3)}v${fmt(H - 2 * bw, 3)}h${fmt(W - 2 * bw, 3)}v${fmt(-(H - 2 * bw), 3)}z"/>`);
+  }
+  return out.join("");
+}
+
+// ---------------------------------------------------------------- shapes
+function slotPath(cx, cy, slot, d) {
+  const r = d / 2;
+  if (slot <= 0) return `<circle cx="${fmt(cx, 3)}" cy="${fmt(cy, 3)}" r="${fmt(r, 3)}"/>`;
+  return `<rect x="${fmt(cx - slot / 2 - r, 3)}" y="${fmt(cy - r, 3)}" width="${fmt(slot + d, 3)}" height="${fmt(d, 3)}" rx="${fmt(r, 3)}"/>`;
+}
+
+// Watermark in front-view coordinates, SVG y down.
+function watermarkSVG(p, g, cls = "") {
+  if (!g.hasWm) return "";
+  const lines = g.lines === 1 ? ["DORMANT AUDIO"] : ["DORMANT", "AUDIO"];
+  const x = g.w - p.watermark_margin;
+  return lines.map((t, i) => {
+    const base = p.watermark_from_bottom + (lines.length - 1 - i) * g.wmSize * WM.lead;
+    return `<text class="d-wm ${cls}" x="${fmt(x, 3)}" y="${fmt(PANEL_H - base, 3)}" text-anchor="end" font-size="${fmt(g.wmSize * WM.em, 3)}" textLength="${fmt(WM.adv[t] * g.wmSize, 3)}" lengthAdjust="spacingAndGlyphs">${t}</text>`;
+  }).join("");
+}
+
+function dimH(x1, x2, y, label, cls, ext = 0, extTo = null) {
+  const t = 1.6;
+  const exts = extTo === null ? "" : `<line class="d-dim" x1="${fmt(x1, 3)}" y1="${fmt(extTo, 3)}" x2="${fmt(x1, 3)}" y2="${fmt(y - 1, 3)}"/><line class="d-dim" x1="${fmt(x2, 3)}" y1="${fmt(extTo, 3)}" x2="${fmt(x2, 3)}" y2="${fmt(y - 1, 3)}"/>`;
+  return `<g class="dim ${cls}">${exts}<line class="d-dim" x1="${fmt(x1, 3)}" y1="${fmt(y, 3)}" x2="${fmt(x2, 3)}" y2="${fmt(y, 3)}"/>` +
+    `<line class="d-dim" x1="${fmt(x1, 3)}" y1="${fmt(y - t, 3)}" x2="${fmt(x1, 3)}" y2="${fmt(y + t, 3)}"/><line class="d-dim" x1="${fmt(x2, 3)}" y1="${fmt(y - t, 3)}" x2="${fmt(x2, 3)}" y2="${fmt(y + t, 3)}"/>` +
+    `<text class="d-dimtext" x="${fmt((x1 + x2) / 2 + ext, 3)}" y="${fmt(y - 1.4, 3)}" text-anchor="middle">${esc(label)}</text></g>`;
+}
+function dimV(x, y1, y2, label, cls, side = -1) {
+  const t = 1.6;
+  const tx = x + side * 1.6;
+  return `<g class="dim ${cls}"><line class="d-dim" x1="${fmt(x, 3)}" y1="${fmt(y1, 3)}" x2="${fmt(x, 3)}" y2="${fmt(y2, 3)}"/>` +
+    `<line class="d-dim" x1="${fmt(x - t, 3)}" y1="${fmt(y1, 3)}" x2="${fmt(x + t, 3)}" y2="${fmt(y1, 3)}"/><line class="d-dim" x1="${fmt(x - t, 3)}" y1="${fmt(y2, 3)}" x2="${fmt(x + t, 3)}" y2="${fmt(y2, 3)}"/>` +
+    `<text class="d-dimtext" transform="translate(${fmt(tx, 3)} ${fmt((y1 + y2) / 2, 3)}) rotate(-90)" text-anchor="middle">${esc(label)}</text></g>`;
+}
+
+// ---------------------------------------------------------------- views
+const PAD = { l: 14, r: 8, t: 14, b: 6 };
+
+function frontSVG(p, g) {
+  const w = g.w, c = Math.min(p.front_chamfer, p.thickness / 2);
+  const holes = [];
+  for (const x of g.holeXsFront) for (const y of [HOLE_EDGE_Y, PANEL_H - HOLE_EDGE_Y]) holes.push(slotPath(x, y, g.slotLen(x), p.hole_diameter));
+  const holeDims = [];
+  const hx = g.holeXsFront;
+  holeDims.push(dimV(-5, 0, HOLE_EDGE_Y, "3", "dim-holes"));
+  if (hx.length === 1 && w < 2 * HOLE_EDGE_X) holeDims.push(dimH(0, hx[0], -3, "centred", "dim-holes"));
+  else {
+    holeDims.push(dimH(0, hx[0], -3, "7.5", "dim-holes"));
+    if (hx[1]) holeDims.push(dimH(hx[0], hx[1], -8, fmt(hx[1] - hx[0]), "dim-holes"));
+  }
+  const wmDim = g.hasWm ? dimV(w + 3, PANEL_H - p.watermark_from_bottom, PANEL_H, fmt(p.watermark_from_bottom, 1), "dim-watermark", 1) : "";
+  return {
+    vb: [-PAD.l, -PAD.t, w + PAD.l + PAD.r, PANEL_H + PAD.t + PAD.b],
+    body:
+      `<rect class="d-plate hl hl-width" x="0" y="0" width="${fmt(w, 3)}" height="${PANEL_H}"/>` +
+      (c > 0 ? `<rect class="d-plate-edge hl hl-chamfer-line" x="${fmt(c, 3)}" y="${fmt(c, 3)}" width="${fmt(w - 2 * c, 3)}" height="${fmt(PANEL_H - 2 * c, 3)}"/>` : "") +
+      `<g class="d-hole hl hl-holes">${holes.join("")}</g>` +
+      watermarkSVG(p, g, "hl hl-watermark") +
+      dimH(0, w, -PAD.t + 4, `${fmt(w)} mm`, "always dim-width") +
+      dimV(-PAD.l + 4, 0, PANEL_H, "128.5 mm", "always") +
+      holeDims.join("") + wmDim
+  };
+}
+
+function backSVG(p, g) {
+  const w = g.w;
+  const holes = [];
+  for (const xf of g.holeXsFront) for (const y of [HOLE_EDGE_Y, PANEL_H - HOLE_EDGE_Y]) holes.push(slotPath(w - xf, y, g.slotLen(xf), p.hole_diameter));
+  const id = "clipSup";
+  let sup = "";
+  if (g.hasSupport) {
+    sup = `<defs><clipPath id="${id}"><rect x="${fmt(g.sx0, 3)}" y="${fmt(g.sy0, 3)}" width="${fmt(g.sx1 - g.sx0, 3)}" height="${fmt(g.sy1 - g.sy0, 3)}"/></clipPath></defs>` +
+      `<g class="d-rib hl hl-support hl-ribdepth hl-profile" clip-path="url(#${id})">${latticeSVG(p, g, "back")}</g>`;
+  }
+  const fl = g.hasFlanges
+    ? `<g class="d-flange hl hl-flanges hl-flangedepth hl-profile">` +
+      `<rect x="${fmt(g.sx0, 3)}" y="${fmt(g.sy0, 3)}" width="${fmt(p.flange_width, 3)}" height="${fmt(g.sy1 - g.sy0, 3)}"/>` +
+      `<rect x="${fmt(g.sx1 - p.flange_width, 3)}" y="${fmt(g.sy0, 3)}" width="${fmt(p.flange_width, 3)}" height="${fmt(g.sy1 - g.sy0, 3)}"/></g>`
+    : "";
+  const keep = `<rect class="d-keepout hl-rail" x="0" y="0" width="${fmt(w, 3)}" height="${fmt(p.rail_clearance, 3)}"/>` +
+               `<rect class="d-keepout hl-rail" x="0" y="${fmt(PANEL_H - p.rail_clearance, 3)}" width="${fmt(w, 3)}" height="${fmt(p.rail_clearance, 3)}"/>`;
+  return {
+    vb: [-PAD.l, -PAD.t, w + PAD.l + PAD.r, PANEL_H + PAD.t + PAD.b],
+    body:
+      `<rect class="d-plate hl hl-width" x="0" y="0" width="${fmt(w, 3)}" height="${PANEL_H}"/>` +
+      `<g transform="translate(0 ${PANEL_H}) scale(1 -1)">${sup}${fl}</g>` +
+      `<g class="d-hole hl hl-holes">${holes.join("")}</g>` + keep +
+      dimH(0, w, -PAD.t + 4, `${fmt(w)} mm`, "always dim-width") +
+      dimV(-PAD.l + 4, 0, p.rail_clearance, fmt(p.rail_clearance, 1), "dim-rail") +
+      dimV(-PAD.l + 4, PANEL_H - p.rail_clearance, PANEL_H, fmt(p.rail_clearance, 1), "dim-rail")
+  };
+}
+
+function sideSVG(p, g) {
+  const T = p.thickness, c = Math.min(p.front_chamfer, T / 2);
+  const steps = 32;
+  const prof = peak => {
+    const pts = [[T, g.sy0]];
+    for (let i = 0; i <= steps; i++) {
+      const y = g.sy0 + i * (g.sy1 - g.sy0) / steps;
+      pts.push([T + g.depthAt(y, peak), y]);
+    }
+    pts.push([T, g.sy1]);
+    return pts.map(([x, y]) => `${fmt(x, 3)},${fmt(PANEL_H - y, 3)}`).join(" ");
+  };
+  const rh = g.hasSupport ? p.rib_height : 0, fh = g.hasFlanges ? p.flange_height : 0;
+  const maxD = T + Math.max(rh, fh, 4);
+  let back = "";
+  if (g.hasFlanges) back += `<polygon class="d-flange hl hl-flanges hl-flangedepth hl-profile" points="${prof(fh)}"/>`;
+  if (g.hasSupport) {
+    back += (g.hasFlanges && fh >= rh)
+      ? `<polyline class="d-hidden" points="${prof(rh)}"/><polygon class="d-rib hl hl-support hl-ribdepth" fill-opacity="0" points="${prof(rh)}"/>`
+      : `<polygon class="d-rib hl hl-support hl-ribdepth hl-profile" points="${prof(rh)}"/>`;
+  }
+  // Plate outline with the face chamfer on the bed side (x = 0).
+  const plate = `<polygon class="d-plate hl hl-thickness" points="${fmt(c, 3)},0 ${fmt(T, 3)},0 ${fmt(T, 3)},${PANEL_H} ${fmt(c, 3)},${PANEL_H} 0,${fmt(PANEL_H - c, 3)} 0,${fmt(c, 3)}"/>`;
+  const chamf = c > 0 ? `<polygon class="hl hl-chamfer" fill="transparent" points="0,0 ${fmt(c, 3)},0 0,${fmt(c, 3)}"/><polygon class="hl hl-chamfer" fill="transparent" points="0,${PANEL_H} ${fmt(c, 3)},${PANEL_H} 0,${fmt(PANEL_H - c, 3)}"/>` : "";
+  const mid = PANEL_H / 2;
+  const dims =
+    dimH(0, T, -4, fmt(T, 1), "dim-thickness") +
+    (g.hasSupport ? dimH(T, T + rh, mid - 4, fmt(rh, 1), "dim-ribdepth", 0, mid) : "") +
+    (g.hasFlanges ? dimH(T, T + fh, mid - 10, fmt(fh, 1), "dim-flangedepth", 0, mid) : "") +
+    (p.profile === "arch" && (g.hasSupport || g.hasFlanges)
+      ? dimH(T, T + g.depthAt(g.sy1, Math.max(rh, fh)), PANEL_H - g.sy1 - 3, fmt(g.depthAt(g.sy1, Math.max(rh, fh)), 1), "dim-profile") : "") +
+    dimV(maxD + 5, 0, p.rail_clearance, fmt(p.rail_clearance, 1), "dim-rail", 1) +
+    dimV(maxD + 5, PANEL_H - p.rail_clearance, PANEL_H, fmt(p.rail_clearance, 1), "dim-rail", 1);
+  const keep = `<rect class="d-keepout hl-rail" x="0" y="0" width="${fmt(maxD, 3)}" height="${fmt(p.rail_clearance, 3)}"/>` +
+               `<rect class="d-keepout hl-rail" x="0" y="${fmt(PANEL_H - p.rail_clearance, 3)}" width="${fmt(maxD, 3)}" height="${fmt(p.rail_clearance, 3)}"/>`;
+  const face = `<text class="d-dimtext" x="-1.5" y="${fmt(PANEL_H + 4.5, 3)}" text-anchor="start">face</text>`;
+  return { vb: [-6, -PAD.t, maxD + 14, PANEL_H + PAD.t + PAD.b], body: keep + back + plate + chamf + dims + face };
+}
+
+// ---------------------------------------------------------------- layout
+function renderViews() {
+  const g = geometry(state);
+  renderStatus(g);
+  const views = [["v-front", frontSVG(state, g)], ["v-back", backSVG(state, g)], ["v-side", sideSVG(state, g)]];
+  const box = document.getElementById("views");
+  const sheet = document.getElementById("sheet");
+  const availW = Math.max(240, box.clientWidth - 4);
+  const wide = window.matchMedia("(min-width: 980px)").matches;
+  // Sticky on wide screens: the whole sheet (status, views, note) must fit the viewport.
+  const chrome = document.getElementById("status").offsetHeight + 110;
+  const availH = wide ? Math.max(280, Math.min(window.innerHeight - 32 - chrome, 760)) : Math.min(window.innerHeight * 0.75, 620);
+  const gap = 28, capH = 26;
+  const [f, b, s] = views.map(v => v[1].vb);
+  const rowScale = Math.min((availH - capH) / f[3], (availW - 2 * gap) / (f[2] + b[2] + s[2]));
+  const stackScale = Math.min((availH - 2 * capH - 18) / (2 * f[3]), (availW - gap) / (f[2] + s[2]));
+  const stack = stackScale > rowScale * 1.05;
+  const k = Math.max(0.5, stack ? stackScale : rowScale);
+  box.classList.toggle("stack", stack);
+  for (const [id, v] of views) {
+    const el = document.getElementById(id);
+    el.setAttribute("viewBox", v.vb.map(n => fmt(n, 3)).join(" "));
+    el.setAttribute("width", fmt(v.vb[2] * k, 1));
+    el.setAttribute("height", fmt(v.vb[3] * k, 1));
+    el.innerHTML = v.body;
+  }
+  sheet.classList.toggle("has-error", g.errors.length > 0);
+}
+
+function renderStatus(g) {
+  const p = state;
+  const bits = [];
+  if (g.errors.length) bits.push(`<span class="warn">${esc(g.errors[0])}</span>`);
+  bits.push(`<span><b>${fmt(g.w)} × 128.5 mm</b>, ${fmt(p.thickness, 1)} mm plate</span>`);
+  const nh = g.holeXsFront.length * 2;
+  bits.push(`<span><b>${nh} holes</b>${g.w < 2 * HOLE_EDGE_X ? ", centred" : ""}</span>`);
+  if (p.support === "none") bits.push(`<span>No support pattern</span>`);
+  else if (!g.hasSupport) bits.push(`<span>Back left flat: support starts at ${p.support_min_hp} HP</span>`);
+  else bits.push(`<span><b>${cap(p.support)}</b> support</span>`);
+  if (!p.watermark) bits.push(`<span>No watermark</span>`);
+  else if (!g.hasWm) bits.push(`<span>No watermark: it would need ${fmt(g.wmSize)} mm text, below the ${fmt(p.watermark_min_size)} mm minimum</span>`);
+  else bits.push(`<span>Watermark on ${g.lines === 1 ? "one line" : "two lines"} at <b>${fmt(g.wmSize)} mm</b></span>`);
+  bits.push(`<span>Widest for this bed: ${g.maxHp} HP</span>`);
+  document.getElementById("status").innerHTML = bits.join("");
+}
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+// ---------------------------------------------------------------- case row
+const ROW_HP = 84;
+const NEIGHBOURS = [10, 4, 14, 8, 6, 12, 2, 16, 8, 4, 20, 6];
+function fillSide(total, offset) {
+  const out = []; let left = total, i = offset;
+  while (left > 0) { const n = Math.min(NEIGHBOURS[i++ % NEIGHBOURS.length], left); out.push(n); left -= n; }
+  return out;
+}
+function moduleSVG(x, hpN, seed) {
+  const w = hpN * HP_MM - 0.3;
+  const parts = [`<rect x="${fmt(x, 3)}" y="0" width="${fmt(w, 3)}" height="${PANEL_H}" fill="var(--module)"/>`];
+  parts.push(`<line x1="${fmt(x + 2, 3)}" y1="12" x2="${fmt(x + w - 2, 3)}" y2="12" stroke="var(--module-ink)" stroke-width=".4" opacity=".6"/>`);
+  const cols = Math.max(1, Math.floor(hpN / 4));
+  const cw = w / cols;
+  for (let c = 0; c < cols; c++) {
+    const cx = x + cw * (c + 0.5);
+    const big = hpN >= 6 && (seed + c) % 3 !== 0;
+    const r = big ? Math.min(cw * 0.34, 7) : Math.min(cw * 0.26, 4.2);
+    let y = 30 + ((seed * 7 + c * 11) % 9);
+    parts.push(`<circle cx="${fmt(cx, 3)}" cy="${fmt(y, 3)}" r="${fmt(r, 3)}" fill="var(--module-ink)"/>`);
+    parts.push(`<line x1="${fmt(cx, 3)}" y1="${fmt(y - r * 0.85, 3)}" x2="${fmt(cx, 3)}" y2="${fmt(y - r * 0.35, 3)}" stroke="var(--module)" stroke-width=".7"/>`);
+    y += r + 12;
+    const r2 = Math.min(cw * 0.22, 4);
+    parts.push(`<circle cx="${fmt(cx, 3)}" cy="${fmt(y, 3)}" r="${fmt(r2, 3)}" fill="var(--module-ink)"/>`);
+    for (const jy of [96, 110]) {
+      parts.push(`<circle cx="${fmt(cx, 3)}" cy="${jy}" r="2.6" fill="none" stroke="var(--module-ink)" stroke-width="1.1"/><circle cx="${fmt(cx, 3)}" cy="${jy}" r="1.1" fill="var(--module-ink)"/>`);
+    }
+  }
+  parts.push(screwsSVG(x, w, hpN, "var(--rail-deep)"));
+  return { svg: parts.join(""), w, jack: [x + w / 2, 110] };
+}
+function screwsSVG(x, w, hpN, fill) {
+  const xs = w < 15 ? [w / 2] : hpN >= 10 ? [7.5, 7.5 + (hpN - 3) * HP_MM] : [7.5];
+  return xs.flatMap(sx => [3, PANEL_H - 3].map(sy =>
+    `<circle cx="${fmt(x + sx, 3)}" cy="${sy}" r="2.6" fill="${fill}"/><path d="M${fmt(x + sx - 1.4, 3)} ${sy}h2.8M${fmt(x + sx, 3)} ${sy - 1.4}v2.8" stroke="var(--alu)" stroke-width=".5" opacity=".7"/>`)).join("");
+}
+function renderCase() {
+  const p = state, g = geometry(p);
+  const hp = Math.min(p.hp, ROW_HP);
+  const rest = ROW_HP - hp;
+  const L = fillSide(Math.floor(rest / 2), 0), R = fillSide(rest - Math.floor(rest / 2), 5);
+  const parts = [];
+  let x = 0, seed = 1;
+  const jacks = [];
+  for (const n of L) { const m = moduleSVG(x, n, seed++); parts.push(m.svg); jacks.push(["L", m.jack]); x += n * HP_MM; }
+  const bx = x;
+  const bw = g.w;
+  // the blank: same front drawing, positioned in the row
+  const holes = [];
+  for (const hx of g.holeXsFront) for (const y of [HOLE_EDGE_Y, PANEL_H - HOLE_EDGE_Y]) holes.push(slotPath(hx, y, g.slotLen(hx), p.hole_diameter));
+  parts.push(`<g transform="translate(${fmt(bx, 3)} 0)"><rect x="0" y="0" width="${fmt(bw, 3)}" height="${PANEL_H}" fill="var(--pla)"/>` +
+    `<g fill="var(--rail-deep)">${holes.join("")}</g>${watermarkSVG(p, g)}</g>` + screwsSVG(bx, bw, p.hp, "var(--rail)"));
+  x += p.hp * HP_MM;
+  for (const n of R) { const m = moduleSVG(x, n, seed++); parts.push(m.svg); jacks.push(["R", m.jack]); x += n * HP_MM; }
+  // patch cables: one inside each side, never across the blank
+  const cables = [];
+  const lj = jacks.filter(j => j[0] === "L").map(j => j[1]), rj = jacks.filter(j => j[0] === "R").map(j => j[1]);
+  const cable = (a, b, sag) => `<path d="M${fmt(a[0], 3)} ${a[1]} C${fmt(a[0], 3)} ${a[1] + sag} ${fmt(b[0], 3)} ${b[1] + sag} ${fmt(b[0], 3)} ${b[1]}" fill="none" stroke="var(--signal)" stroke-width="2.4" stroke-linecap="round"/>`;
+  if (lj.length >= 2) cables.push(cable(lj[0], lj[lj.length - 1], 26));
+  if (rj.length >= 2) cables.push(cable(rj[0], rj[Math.min(2, rj.length - 1)], 20));
+  const total = ROW_HP * HP_MM;
+  const rails = [-9, PANEL_H].map(y => `<rect x="-12" y="${y}" width="${fmt(total + 24, 3)}" height="9" fill="var(--rail)"/><line x1="-12" x2="${fmt(total + 12, 3)}" y1="${y + 4.5}" y2="${y + 4.5}" stroke="var(--rail-deep)" stroke-width=".6"/>`).join("");
+  const svg = document.getElementById("case-svg");
+  svg.setAttribute("viewBox", `-12 -9 ${fmt(total + 24, 3)} ${PANEL_H + 18 + 30}`);
+  svg.innerHTML = rails + parts.join("") + cables.join("") +
+    `<g><line x1="${fmt(bx, 3)}" x2="${fmt(bx + bw, 3)}" y1="${PANEL_H + 16}" y2="${PANEL_H + 16}" stroke="var(--ink)" stroke-width=".6"/>` +
+    `<line x1="${fmt(bx, 3)}" x2="${fmt(bx, 3)}" y1="${PANEL_H + 13}" y2="${PANEL_H + 19}" stroke="var(--ink)" stroke-width=".6"/><line x1="${fmt(bx + bw, 3)}" x2="${fmt(bx + bw, 3)}" y1="${PANEL_H + 13}" y2="${PANEL_H + 19}" stroke="var(--ink)" stroke-width=".6"/>` +
+    `<text x="${fmt(bx + bw / 2, 3)}" y="${PANEL_H + 27}" text-anchor="middle" style="font: 600 7px 'Barlow Condensed', sans-serif" fill="var(--ink)">your blank, ${p.hp} HP</text></g>`;
+  document.getElementById("case-caption").textContent =
+    `Shown at true size in an 84 HP row, a common case width. ${p.hp} HP takes ${Math.round(p.hp / ROW_HP * 100)}% of it.`;
+  document.getElementById("hp-big").textContent = p.hp;
+  document.getElementById("hp-mm").innerHTML = `<strong>${fmt(g.w)} mm</strong><br>wide`;
+  const range = document.getElementById("hp-range");
+  range.value = p.hp;
+  range.max = 50;
+  document.getElementById("hp-dec").disabled = p.hp <= 1;
+  document.getElementById("hp-inc").disabled = p.hp >= 50;
+}
+
+// ---------------------------------------------------------------- pattern swatches
+function swatchSVG(kind) {
+  const p = { ...DEFAULTS, hp: 8, support: kind, cell_size: 11, rib_width: 1.6, support_border: true, diamond_angle: 60 };
+  const size = 40;
+  const g = { sx0: 0, sx1: size, sy0: 0, sy1: size, sc: [size / 2, size / 2], R: size };
+  if (kind === "none") return `<svg viewBox="0 0 40 40" aria-hidden="true"><rect class="sw-bg" width="40" height="40"/><rect class="sw-rib" x="0" y="0" width="40" height="1.6"/><rect class="sw-rib" x="0" y="38.4" width="40" height="1.6"/></svg>`;
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><defs><clipPath id="sw-${kind}"><rect width="40" height="40"/></clipPath></defs><rect class="sw-bg" width="40" height="40"/><g class="sw-rib" clip-path="url(#sw-${kind})">${latticeSVG(p, g, "sw" + kind)}</g></svg>`;
+}
+
+// ---------------------------------------------------------------- controls
+function buildControls() {
+  const form = document.getElementById("controls");
+  const html = [];
+  let open = false;
+  for (const p of PARAMS) {
+    if (p.group) {
+      if (open) html.push("</fieldset>");
+      html.push(`<fieldset class="group"><legend>${esc(p.group)}</legend><p class="group-intro">${esc(p.intro)}</p>`);
+      open = true; continue;
+    }
+    const id = "p-" + p.key;
+    const name = `<span class="pname">${p.key}</span>`;
+    let ctl = "";
+    if (p.type === "bool") {
+      html.push(`<div class="param" data-key="${p.key}" data-hl="${p.hl}"><label for="${id}">${esc(p.label)}${name}</label>` +
+        `<span class="val"><span class="switch"><input type="checkbox" id="${id}" data-key="${p.key}"><span></span></span></span>` +
+        `<p class="help" id="${id}-help"></p></div>`);
+      continue;
+    }
+    if (p.type === "enum") {
+      const opts = p.options.map(o => `<label>${p.patterns ? swatchSVG(o) : ""}<input type="radio" name="${p.key}" value="${esc(o)}" data-key="${p.key}">${esc(cap(o))}</label>`).join("");
+      html.push(`<div class="param" role="group" aria-labelledby="${id}-l" data-key="${p.key}" data-hl="${p.hl}"><span class="plabel" id="${id}-l">${esc(p.label)}${name}</span><span></span>` +
+        `<div class="seg wide ${p.patterns ? "patterns" : ""}">${opts}</div><p class="help" id="${id}-help"></p></div>`);
+      continue;
+    }
+    ctl = `<span class="val"><input type="number" id="${id}" data-key="${p.key}" min="${p.min}" max="${p.max}" step="${p.step}" aria-describedby="${id}-help"><span class="unit">${esc(p.unit || "")}</span></span>`;
+    const range = p.noRange ? "" : `<input type="range" class="wide" data-key="${p.key}" min="${p.min}" max="${p.max}" step="${p.step}" aria-label="${esc(p.label)}" tabindex="-1">`;
+    html.push(`<div class="param" data-key="${p.key}" data-hl="${p.hl}"><label for="${id}">${esc(p.label)}${name}</label>${ctl}${range}<p class="help" id="${id}-help"></p></div>`);
+  }
+  if (open) html.push("</fieldset>");
+  html.push(`<div class="reset-row"><p id="changed-count"></p><button class="btn small" type="button" id="reset">Reset to defaults</button></div>`);
+  form.innerHTML = html.join("");
+
+  form.addEventListener("input", e => {
+    const key = e.target.dataset.key; if (!key) return;
+    const p = P_BY[key];
+    let v;
+    if (p.type === "bool") v = e.target.checked;
+    else if (p.type === "enum") v = e.target.value;
+    else {
+      if (e.target.value === "") return;
+      v = Number(e.target.value);
+      if (!Number.isFinite(v)) return;
+      if (p.type === "int") v = Math.round(v);
+    }
+    setParam(key, v, e.target);
+  });
+  form.addEventListener("change", e => {
+    const key = e.target.dataset.key; if (!key) return;
+    const p = P_BY[key];
+    if (p.type === "num" || p.type === "int") {
+      let v = Number(e.target.value);
+      if (!Number.isFinite(v)) v = state[key];
+      v = Math.min(p.max, Math.max(p.min, v));
+      setParam(key, p.type === "int" ? Math.round(v) : v);
+    }
+  });
+  const sheet = document.getElementById("sheet");
+  const focusOn = el => { const row = el.closest && el.closest(".param"); sheet.dataset.focus = row ? row.dataset.hl : ""; if (!row) delete sheet.dataset.focus; };
+  form.addEventListener("pointerover", e => focusOn(e.target));
+  form.addEventListener("pointerleave", () => { const a = document.activeElement; if (a && form.contains(a)) focusOn(a); else delete sheet.dataset.focus; });
+  form.addEventListener("focusin", e => focusOn(e.target));
+  form.addEventListener("focusout", e => { if (!form.contains(e.relatedTarget)) delete sheet.dataset.focus; });
+  document.getElementById("reset").addEventListener("click", () => { state = { ...DEFAULTS }; update(); });
+}
+
+function syncControls(skip) {
+  for (const p of P_LIST) {
+    const v = state[p.key];
+    const row = document.querySelector(`.param[data-key="${p.key}"]`);
+    if (!row) continue;
+    const applies = p.when ? p.when(state) : true;
+    row.classList.toggle("na", !applies);
+    if (p.type === "bool") { const el = row.querySelector("input"); if (el !== skip) el.checked = v; }
+    else if (p.type === "enum") row.querySelectorAll("input").forEach(el => { el.checked = el.value === v; });
+    else row.querySelectorAll("input").forEach(el => { if (el !== skip) el.value = v; });
+    const help = row.querySelector(".help");
+    let text = p.type === "enum" ? p.optHelp[v] : p.help;
+    const changed = v !== p.def;
+    let extra = changed ? ` <span class="changed">Default: ${p.type === "bool" ? (p.def ? "on" : "off") : p.type === "enum" ? cap(p.def) : fmt(p.def) + (p.unit && p.unit !== "×" ? " " + p.unit : "")}.</span>` : "";
+    help.innerHTML = esc(text) + extra;
+  }
+  const n = P_LIST.filter(p => state[p.key] !== p.def).length;
+  document.getElementById("changed-count").textContent = n === 0 ? "All settings are at their defaults." : `${n} setting${n === 1 ? "" : "s"} changed from the defaults.`;
+}
+
+function setParam(key, v, source) {
+  state[key] = v;
+  update(source);
+}
+
+// ---------------------------------------------------------------- export
+function changedDefs() {
+  return P_LIST.filter(p => state[p.key] !== p.def).map(p => {
+    const v = state[p.key];
+    return { key: p.key, lit: p.type === "enum" ? `"${v}"` : p.type === "bool" ? String(v) : fmt(v, 4) };
+  });
+}
+function outName() {
+  const custom = P_LIST.some(p => p.key !== "hp" && state[p.key] !== p.def);
+  return `eurorack_blank_${state.hp}hp${custom ? "_custom" : ""}.stl`;
+}
+function presetName() {
+  const custom = P_LIST.some(p => p.key !== "hp" && state[p.key] !== p.def);
+  return `${state.hp} HP${custom ? " custom" : ""}`;
+}
+function shq(s) { return /^[\w.=\/-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`; }
+function renderExport() {
+  const defs = changedDefs();
+  const parts = ["openscad"];
+  for (const d of defs) parts.push("-D " + shq(`${d.key}=${d.lit}`));
+  parts.push("-o " + shq(outName()), "eurorack_blank.scad");
+  document.getElementById("cmd").textContent = parts.join(" ");
+  document.getElementById("cmd-note").textContent = defs.length
+    ? "It only passes the settings you changed; everything else stays at the model's defaults."
+    : "Every setting is at its default, so the command has nothing extra to pass.";
+  document.getElementById("preset-name").textContent = presetName();
+  document.getElementById("cmd-preset").textContent =
+    `openscad -p eurorack_blank.json -P ${shq(presetName())} -o ${shq(outName())} eurorack_blank.scad`;
+  const g = geometry(state);
+  const build = document.getElementById("build");
+  build.disabled = g.errors.length > 0 || building;
+}
+
+function presetJSON() {
+  const set = {};
+  for (const p of P_LIST) {
+    const v = state[p.key];
+    set[p.key] = p.type === "bool" ? String(v) : p.type === "enum" ? v : fmt(v, 4);
+  }
+  return JSON.stringify({ parameterSets: { [presetName()]: set }, fileFormatVersion: "1" }, null, 4) + "\n";
+}
+function download(name, data, type) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// In-browser build: OpenSCAD compiled to WebAssembly, run in a worker so the
+// page stays responsive. The model and font are read from this folder.
+const WASM_URL = "https://cdn.jsdelivr.net/npm/openscad-wasm-prebuilt@1.2.0/dist/openscad.js";
+const WORKER_SRC = `
+import { createOpenSCAD } from "${WASM_URL}";
+self.onmessage = async (e) => {
+  const { scad, font, defs, flagSets } = e.data;
+  let log = [];
+  for (const flags of flagSets) {
+    log = [];
+    try {
+      const o = await createOpenSCAD({ print: s => log.push(s), printErr: s => log.push(s) });
+      const I = o.getInstance();
+      I.FS.mkdir("/m"); I.FS.mkdir("/m/fonts");
+      I.FS.writeFile("/m/eurorack_blank.scad", new Uint8Array(scad));
+      I.FS.writeFile("/m/fonts/BarlowCondensed-Bold.ttf", new Uint8Array(font));
+      const args = ["/m/eurorack_blank.scad", ...flags];
+      for (const d of defs) args.push("-D", d);
+      args.push("-o", "/m/out.stl");
+      let rc;
+      try { rc = I.callMain(args); } catch (err) { rc = (err && typeof err.status === "number") ? err.status : 1; if (!(err && err.name === "ExitStatus")) log.push(String(err)); }
+      let out = null;
+      try { out = I.FS.readFile("/m/out.stl"); } catch (_) {}
+      if (rc === 0 && out && out.length > 0) { self.postMessage({ ok: true, stl: out.buffer, log, flags }, [out.buffer]); return; }
+    } catch (err) { log.push(String(err)); }
+  }
+  self.postMessage({ ok: false, log });
+};`;
+let building = false;
+async function buildSTL() {
+  const out = document.getElementById("build-out");
+  const btn = document.getElementById("build");
+  if (location.protocol === "file:") {
+    document.getElementById("serve-notice").hidden = false;
+    out.dataset.state = "error";
+    out.textContent = "Open the page over http to build here (see above), or use one of the other two ways.";
+    return;
+  }
+  building = true; btn.disabled = true; out.dataset.state = "";
+  out.textContent = "Loading the model and OpenSCAD…";
+  const t0 = performance.now();
+  try {
+    const [scad, font] = await Promise.all(["eurorack_blank.scad", "fonts/BarlowCondensed-Bold.ttf"].map(async f => {
+      const r = await fetch(f); if (!r.ok) throw new Error(`Couldn't read ${f} (${r.status}). Serve the page from the repo folder.`);
+      return r.arrayBuffer();
+    }));
+    const worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" })), { type: "module" });
+    const tick = setInterval(() => { out.textContent = `Building ${state.hp} HP… ${Math.round((performance.now() - t0) / 1000)} s`; }, 500);
+    const res = await new Promise((resolve, reject) => {
+      worker.onmessage = e => resolve(e.data);
+      worker.onerror = e => reject(new Error(e.message || "OpenSCAD couldn't start in this browser."));
+      worker.postMessage({
+        scad, font,
+        defs: changedDefs().map(d => `${d.key}=${d.lit}`),
+        flagSets: [["--enable=textmetrics", "--enable=manifold"], ["--enable=textmetrics"], []]
+      }, [scad, font]);
+    });
+    clearInterval(tick); worker.terminate();
+    const notes = res.log.filter(l => /WARNING|ERROR|Watermark|font/i.test(l));
+    if (!res.ok) {
+      out.dataset.state = "error";
+      out.innerHTML = `OpenSCAD stopped without making an STL. Use the command instead. Its output:<pre>${esc(res.log.slice(-20).join("\n") || "(no output)")}</pre>`;
+    } else {
+      download(outName(), res.stl, "model/stl");
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      out.dataset.state = "ok";
+      out.innerHTML = `Downloaded <b>${esc(outName())}</b> (${Math.round(res.stl.byteLength / 1024)} KB, ${secs} s).` +
+        (notes.length ? `<pre>${esc(notes.join("\n"))}</pre>` : "");
+    }
+  } catch (err) {
+    out.dataset.state = "error";
+    out.textContent = `${err.message} You can still use the command below.`;
+  } finally {
+    building = false; renderExport();
+  }
+}
+
+// ---------------------------------------------------------------- URL state
+function toHash() {
+  const d = changedDefs();
+  const h = d.map(x => `${x.key}=${encodeURIComponent(x.lit.replace(/^"|"$/g, ""))}`).join("&");
+  history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
+}
+function fromHash() {
+  const s = { ...DEFAULTS };
+  for (const kv of location.hash.replace(/^#/, "").split("&")) {
+    if (!kv) continue;
+    const [k, raw] = kv.split("=");
+    const p = P_BY[k]; if (!p || raw === undefined) continue;
+    const v = decodeURIComponent(raw);
+    if (p.type === "bool") s[k] = v === "true";
+    else if (p.type === "enum") { if (p.options.includes(v)) s[k] = v; }
+    else { const n = Number(v); if (Number.isFinite(n)) s[k] = Math.min(p.max, Math.max(p.min, p.type === "int" ? Math.round(n) : n)); }
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------- wiring
+function update(source) {
+  syncControls(source);
+  renderCase();
+  renderViews();
+  renderExport();
+  toHash();
+}
+
+function init() {
+  state = fromHash();
+  buildControls();
+  const range = document.getElementById("hp-range");
+  range.addEventListener("input", () => setParam("hp", Number(range.value)));
+  document.getElementById("hp-dec").addEventListener("click", () => setParam("hp", Math.max(1, state.hp - 1)));
+  document.getElementById("hp-inc").addEventListener("click", () => setParam("hp", Math.min(50, state.hp + 1)));
+  document.getElementById("build").addEventListener("click", buildSTL);
+  document.getElementById("dl-preset").addEventListener("click", () => download("eurorack_blank.json", presetJSON(), "application/json"));
+  document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
+    const text = document.getElementById(b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+    catch (_) { b.textContent = "Select and copy"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 1600);
+  }));
+  if (location.protocol === "file:") document.getElementById("serve-notice").hidden = false;
+  window.addEventListener("hashchange", () => { state = fromHash(); update(); });
+  let raf = 0;
+  new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderViews); }).observe(document.getElementById("views"));
+  update();
+  if (document.fonts) document.fonts.ready.then(() => renderViews());
+}
+init();
+</script>
+</body>
+</html>
