@@ -4,9 +4,9 @@
 #: Author       : "Marc Jacobs" <github@marcja.com>
 #: Description  : Explains eurorack_blank.scad, lets you set its parameters with a
 #:                live drawing, and exports the STL (command, Customizer preset, or
-#:                an in-browser OpenSCAD build).
+#:                an in-browser OpenSCAD build), with a three.js 3D view.
 #: Belongs here : Page copy, the parameter list shown to users, and a JS mirror of
-#:                the model's layout rules for the preview drawing.
+#:                the model's layout rules for the preview drawing and 3D view.
 #: Not here     : Geometry itself. The .scad is the source of truth; if you change a
 #:                parameter or rule there, update PARAMS / geometry() here to match.
 #: Loaded by    : A browser. Open directly for preview and commands; serve the repo
@@ -48,6 +48,7 @@
   --sheet: #DCDFDA;
   --line: rgba(31, 36, 39, .16);
   --code-bg: #C6CAC4;
+  --model: #4A5257;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -71,6 +72,7 @@
     --sheet: #22272A;
     --line: rgba(228, 230, 226, .14);
     --code-bg: #2C3236;
+    --model: #8E989C;
     color-scheme: dark;
   }
 }
@@ -80,6 +82,7 @@
   --pla: #34393D; --pla-edge: #4A5055; --pla-rib: #586066; --pla-deboss: #24282B;
   --module: #8D928F; --module-ink: #23272A; --signal: #F2BC2E; --signal-ink: #F2BC2E;
   --error: #F07A62; --sheet: #22272A; --line: rgba(228, 230, 226, .14); --code-bg: #2C3236;
+  --model: #8E989C;
   color-scheme: dark;
 }
 
@@ -189,6 +192,20 @@ code, kbd, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-si
 .view figcaption { font-size: 14px; color: var(--ink-faint); text-align: center; margin-top: 4px; }
 .view figcaption b { color: var(--ink-soft); font-weight: 600; }
 .sheet-note { margin: 12px 0 0; font-size: 14px; color: var(--ink-faint); }
+.sheet-tabs { display: flex; gap: 6px; padding-top: 14px; }
+.sheet-tabs button, .v3d-bar button {
+  padding: 6px 12px; border: 1px solid var(--rail); border-radius: 3px; cursor: pointer;
+  background: transparent; color: var(--ink); font: 500 15px "Barlow", sans-serif;
+}
+.sheet-tabs button[aria-selected="true"], .v3d-bar button[aria-pressed="true"] { background: var(--ink); color: var(--alu); border-color: var(--ink); }
+.v3d { padding-top: 16px; }
+.v3d-stage { position: relative; width: 100%; height: clamp(300px, calc(100vh - 330px), 680px); border-radius: 3px; background: var(--alu-hi); overflow: hidden; }
+.v3d-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.v3d-stage canvas:active { cursor: grabbing; }
+.v3d-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink-soft); font-size: 15px; pointer-events: none; }
+.v3d-msg[hidden] { display: none; }
+.v3d-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.v3d-bar .spacer { flex: 1; }
 
 /* drawing styles */
 .d-plate { fill: var(--pla); }
@@ -408,12 +425,29 @@ footer { padding: 20px 0 32px; border-top: 1px solid var(--line); color: var(--i
     <div class="bench-grid">
       <div class="sheet" id="sheet">
         <div class="sheet-status" id="status" aria-live="polite"></div>
+        <div class="sheet-tabs" role="tablist" aria-label="Preview">
+          <button type="button" role="tab" id="tab-draw" aria-selected="true" aria-controls="pane-draw">Drawings</button>
+          <button type="button" role="tab" id="tab-3d" aria-selected="false" aria-controls="pane-3d">3D</button>
+        </div>
+        <div id="pane-draw" role="tabpanel" aria-labelledby="tab-draw">
         <div class="views" id="views">
           <figure class="view v-front"><svg id="v-front" role="img" aria-label="Front of the panel"></svg><figcaption><b>Front</b>, as seen in the case</figcaption></figure>
           <figure class="view v-back"><svg id="v-back" role="img" aria-label="Back of the panel"></svg><figcaption><b>Back</b>, facing up on the bed</figcaption></figure>
           <figure class="view v-side"><svg id="v-side" role="img" aria-label="Side section of the panel"></svg><figcaption><b>Side</b> section</figcaption></figure>
         </div>
         <p class="sheet-note">All three views share one scale, in millimetres. The drawing follows the model's layout rules; OpenSCAD makes the final shape.</p>
+        </div>
+        <div id="pane-3d" class="v3d" role="tabpanel" aria-labelledby="tab-3d" hidden>
+          <div class="v3d-stage" id="v3d"><div class="v3d-msg" id="v3d-msg">Loading the 3D view…</div></div>
+          <div class="v3d-bar" role="group" aria-label="How the panel is shown">
+            <button type="button" data-pose="front" aria-pressed="true">Front</button>
+            <button type="button" data-pose="back" aria-pressed="false">Back</button>
+            <button type="button" data-pose="print" aria-pressed="false">As printed</button>
+            <span class="spacer"></span>
+            <button type="button" id="v3d-fit">Reset view</button>
+          </div>
+          <p class="sheet-note" id="v3d-note">Drag to turn it, scroll or pinch to zoom, right-drag to pan. This is a live preview built in your browser from the same rules; OpenSCAD makes the final shape.</p>
+        </div>
       </div>
       <form class="controls" id="controls" autocomplete="off" onsubmit="return false"></form>
     </div>
@@ -847,7 +881,7 @@ function renderViews() {
   const availW = Math.max(240, box.clientWidth - 4);
   const wide = window.matchMedia("(min-width: 980px)").matches;
   // Sticky on wide screens: the whole sheet (status, views, note) must fit the viewport.
-  const chrome = document.getElementById("status").offsetHeight + 110;
+  const chrome = document.getElementById("status").offsetHeight + 160;
   const availH = wide ? Math.max(280, Math.min(window.innerHeight - 32 - chrome, 760)) : Math.min(window.innerHeight * 0.75, 620);
   const gap = 28, capH = 26;
   const [f, b, s] = views.map(v => v[1].vb);
@@ -1175,6 +1209,7 @@ async function buildSTL() {
       out.dataset.state = "error";
       out.innerHTML = `OpenSCAD stopped without making an STL. Use the command instead. Its output:<pre>${esc(res.log.slice(-20).join("\n") || "(no output)")}</pre>`;
     } else {
+      window.dispatchEvent(new CustomEvent("panelbuilt", { detail: { name: outName(), stl: res.stl.slice(0) } }));
       download(outName(), res.stl, "model/stl");
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
       out.dataset.state = "ok";
@@ -1216,7 +1251,10 @@ function update(source) {
   renderViews();
   renderExport();
   toHash();
+  window.dispatchEvent(new Event("panelchange"));
 }
+// For the 3D view (a separate module script).
+window.panelModel = { getState: () => state, geometry, PANEL_H, HOLE_EDGE_Y, WM };
 
 function init() {
   state = fromHash();
@@ -1225,6 +1263,15 @@ function init() {
   range.addEventListener("input", () => setParam("hp", Number(range.value)));
   document.getElementById("hp-dec").addEventListener("click", () => setParam("hp", Math.max(1, state.hp - 1)));
   document.getElementById("hp-inc").addEventListener("click", () => setParam("hp", Math.min(50, state.hp + 1)));
+  const tabs = [["tab-draw", "pane-draw"], ["tab-3d", "pane-3d"]];
+  for (const [tab] of tabs) document.getElementById(tab).addEventListener("click", () => {
+    for (const [t, pane] of tabs) {
+      document.getElementById(t).setAttribute("aria-selected", String(t === tab));
+      document.getElementById(pane).hidden = t !== tab;
+    }
+    if (tab === "tab-draw") renderViews();
+    window.dispatchEvent(new Event("panelchange"));
+  });
   document.getElementById("build").addEventListener("click", buildSTL);
   document.getElementById("dl-preset").addEventListener("click", () => download("eurorack_blank.json", presetJSON(), "application/json"));
   document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
@@ -1241,6 +1288,350 @@ function init() {
   if (document.fonts) document.fonts.ready.then(() => renderViews());
 }
 init();
+</script>
+<!-- 3D view: three.js, built from the same geometry() as the drawings. The plate
+     gets real boolean cuts (face chamfer, watermark); the back members are
+     prisms clipped to the support region and shaped by the profile. Loaded
+     only when its tab opens. -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.5/build/index.module.js",
+  "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.17/build/index.module.js"
+} }
+</script>
+<script type="module">
+const stage = document.getElementById("v3d");
+const msg = document.getElementById("v3d-msg");
+const note = document.getElementById("v3d-note");
+const pane = document.getElementById("pane-3d");
+const LIVE_NOTE = note.textContent;
+const { PANEL_H: H, HOLE_EDGE_Y, WM } = window.panelModel;
+let T, OrbitControls, STLLoader, TTFLoader, Font, toCreasedNormals, CSG;
+let renderer, scene, camera, controls, posed, model, extras, mat, plateMat, bedMat;
+let pose = "front", ready = null, lastKey = "", fitKey = "", builtSTL = null, builtKey = "", failed = false;
+let font = null, plateKey = "", plateGeo = null;
+
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function load() {
+  ready ??= (async () => {
+    T = await import("three");
+    ({ OrbitControls } = await import("three/addons/controls/OrbitControls.js"));
+    ({ STLLoader } = await import("three/addons/loaders/STLLoader.js"));
+    ({ TTFLoader } = await import("three/addons/loaders/TTFLoader.js"));
+    ({ Font } = await import("three/addons/loaders/FontLoader.js"));
+    ({ toCreasedNormals } = await import("three/addons/utils/BufferGeometryUtils.js"));
+    CSG = await import("three-bvh-csg");
+    // The watermark font comes from the repo, like the model's. A page opened
+    // from disk can't read it, so the 3D view then leaves the watermark out.
+    try {
+      const r = await fetch("fonts/BarlowCondensed-Bold.ttf");
+      if (r.ok) font = new Font(new TTFLoader().parse(await r.arrayBuffer()));
+    } catch (_) { font = null; }
+    renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    stage.prepend(renderer.domElement);
+    scene = new T.Scene();
+    camera = new T.PerspectiveCamera(30, 1, 0.5, 3000);
+    scene.add(new T.HemisphereLight(0xffffff, 0x606870, 1.6));
+    const key = new T.DirectionalLight(0xffffff, 1.6); key.position.set(70, 120, 110); scene.add(key);
+    const rim = new T.DirectionalLight(0xffffff, 0.6); rim.position.set(-90, 40, -70); scene.add(rim);
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.addEventListener("change", draw);
+    posed = new T.Group(); scene.add(posed);
+    model = new T.Group(); posed.add(model);
+    extras = new T.Group(); scene.add(extras);
+    mat = new T.MeshStandardMaterial({ roughness: 0.6, metalness: 0.05 });
+    // The CSG'd plate has hairline T-junction cracks. Drawing its inside too
+    // fills them with the face's own shade instead of speckles.
+    plateMat = new T.MeshStandardMaterial({ roughness: 0.6, metalness: 0.05, side: T.DoubleSide });
+    bedMat = new T.MeshStandardMaterial({ roughness: 0.9, transparent: true, opacity: 0.85 });
+    new ResizeObserver(resize).observe(stage);
+    resize();
+  })();
+  return ready;
+}
+
+function resize() {
+  if (!renderer) return;
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+  draw();
+}
+function draw() { if (renderer) renderer.render(scene, camera); }
+
+// Everything is in the .scad's own coordinates: x across the panel as it lies
+// on the bed, y up the panel, z up from the face (z = 0) through the back.
+const V = q => new T.Vector2(q[0], q[1]);
+
+function holePath(cx, cy, slot, r) {
+  const path = new T.Path();
+  if (slot <= 0) path.absarc(cx, cy, r, 0, 2 * Math.PI, false);
+  else {
+    path.absarc(cx + slot / 2, cy, r, -Math.PI / 2, Math.PI / 2, false);
+    path.absarc(cx - slot / 2, cy, r, Math.PI / 2, 3 * Math.PI / 2, false);
+    path.closePath();
+  }
+  return path;
+}
+
+// A wedge along one face edge that cuts the chamfer: the triangle a + b < c in
+// (a = in from the edge, b = z), swept along the edge by `place`.
+function wedge(c, len, place) {
+  const geo = new T.ExtrudeGeometry(new T.Shape([V([-1, -1]), V([c + 1, -1]), V([-1, c + 1])]), { depth: len, bevelEnabled: false });
+  return geo.applyMatrix4(new T.Matrix4().set(...place, 0, 0, 0, 1));
+}
+
+// The watermark, laid out in front-view coordinates like watermark_2d() and
+// mirrored into model x. TTFLoader uses OpenSCAD's 72 pt scale, so size is
+// wm_size; each line is stretched to its textmetrics() advance.
+function watermarkGeometry(p, g) {
+  if (!g.hasWm || !font) return null;
+  const lines = g.lines === 1 ? ["DORMANT AUDIO"] : ["DORMANT", "AUDIO"];
+  const k = g.wmSize / font.data.resolution;
+  const shapes = [];
+  lines.forEach((t, i) => {
+    const base = p.watermark_from_bottom + (lines.length - 1 - i) * g.wmSize * WM.lead;
+    const adv = [...t].reduce((s, ch) => s + (font.data.glyphs[ch] || font.data.glyphs["?"]).ha, 0) * k;
+    const target = WM.adv[t] * g.wmSize, sx = target / adv;
+    const x0 = g.w - p.watermark_margin - target;
+    const tf = v => new T.Vector2(g.w - (x0 + v.x * sx), base + v.y);
+    for (const s of font.generateShapes(t, g.wmSize)) {
+      const { shape, holes } = s.extractPoints(6);
+      const out = new T.Shape(shape.map(tf));
+      out.holes = holes.map(h => new T.Path(h.map(tf)));
+      shapes.push(out);
+    }
+  });
+  const geo = new T.ExtrudeGeometry(shapes, { depth: p.watermark_depth + 1, bevelEnabled: false });
+  return geo.translate(0, 0, -1);
+}
+
+// plate() minus the holes, the face chamfer and the watermark.
+function plateGeometry(p, g) {
+  const w = g.w, t = p.thickness, c = Math.min(p.front_chamfer, t / 2);
+  const shape = new T.Shape([[0, 0], [w, 0], [w, H], [0, H]].map(V));
+  for (const xf of g.holeXsFront) for (const y of [HOLE_EDGE_Y, H - HOLE_EDGE_Y])
+    shape.holes.push(holePath(w - xf, y, g.slotLen(xf), p.hole_diameter / 2));
+  const body = new T.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 20 });
+  const ev = new CSG.Evaluator();
+  ev.attributes = ["position", "normal"];
+  ev.useGroups = false;
+  let brush = new CSG.Brush(body); brush.updateMatrixWorld();
+  const cut = geo => {
+    if (!geo) return;
+    const tool = new CSG.Brush(geo); tool.updateMatrixWorld();
+    const next = ev.evaluate(brush, tool, CSG.SUBTRACTION);
+    brush.geometry.dispose(); geo.dispose();
+    brush = next; brush.updateMatrixWorld();
+  };
+  if (c > 0) {
+    // Rows of the (a, b, d) -> (x, y, z) placement for each edge, all rotations.
+    cut(wedge(c, w + 2, [0, 0, 1, -1,  1, 0, 0, 0,  0, 1, 0, 0]));          // bottom, y = 0
+    cut(wedge(c, w + 2, [0, 0, -1, w + 1,  -1, 0, 0, H,  0, 1, 0, 0]));     // top, y = H
+    cut(wedge(c, H + 2, [1, 0, 0, 0,  0, 0, -1, H + 1,  0, 1, 0, 0]));      // left, x = 0
+    cut(wedge(c, H + 2, [-1, 0, 0, w,  0, 0, 1, -1,  0, 1, 0, 0]));         // right, x = w
+  }
+  cut(watermarkGeometry(p, g));
+  const out = toCreasedNormals(brush.geometry, Math.PI / 7);
+  brush.geometry.dispose();
+  return out;
+}
+
+// ---- back members: 2D convex pieces, extruded under the profile envelope
+const area = q => q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+function clipHalf(poly, f) {          // keep f(v) >= 0 (Sutherland-Hodgman)
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+    if (fa >= 0) out.push(a);
+    if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
+  }
+  return out;
+}
+const rect = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+
+// lattice_2d() as convex pieces (overlaps are fine), before clipping.
+function latticePieces(p, g) {
+  const rw = p.rib_width, out = [];
+  const place = (poly, deg) => {
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return poly.map(([x, y]) => [g.sc[0] + x * c - y * s, g.sc[1] + x * s + y * c]);
+  };
+  const family = (deg, pitch) => {
+    const n = Math.ceil(g.R / pitch);
+    for (let i = -n; i <= n; i++) out.push(place(rect(-g.R, i * pitch - rw / 2, 2 * g.R, rw), deg));
+  };
+  const fitted = vertical => {
+    const len = vertical ? g.sy1 - g.sy0 : g.sx1 - g.sx0;
+    const span = (vertical ? g.sx1 - g.sx0 : g.sy1 - g.sy0) - rw;
+    const n = Math.max(0, Math.ceil(span / p.cell_size) - 1);
+    for (let i = 1; i <= n; i++) out.push(vertical ? rect(g.sx0 + i * span / (n + 1), g.sy0, rw, len)
+                                                   : rect(g.sx0, g.sy0 + i * span / (n + 1), len, rw));
+  };
+  const s = p.support;
+  if (s === "ribs") fitted(true);
+  else if (s === "grid") { fitted(true); fitted(false); }
+  else if (s === "diamond") { family(p.diamond_angle, p.cell_size); family(-p.diamond_angle, p.cell_size); }
+  else if (s === "isogrid") for (const a of [90, 30, -30]) family(a, p.cell_size * Math.sqrt(3) / 2);
+  else if (s === "honeycomb") {
+    // The walls between hexagonal tiles (across the flats = cell_size), each
+    // rib_width thick and run past the corners so the junctions fill in.
+    // Each tile owns its three upper edges; the others belong to neighbours.
+    const pp = p.cell_size, dx = pp * Math.sqrt(3) / 2, rt = pp / Math.sqrt(3), h = rw / 2;
+    const nx = Math.ceil(g.R / dx), ny = Math.ceil(g.R / pp) + 1;
+    const vtx = k => [rt * Math.cos(k * Math.PI / 3), rt * Math.sin(k * Math.PI / 3)];
+    for (let i = -nx; i <= nx; i++) for (let j = -ny; j <= ny; j++) {
+      const cx = i * dx, cy = j * pp + (i % 2 === 0 ? 0 : pp / 2);
+      if (Math.hypot(cx, cy) > g.R + pp) continue;
+      for (let k = 0; k < 3; k++) {
+        const a = vtx(k), b = vtx(k + 1);
+        const u = [(b[0] - a[0]) / rt, (b[1] - a[1]) / rt], n = [-u[1], u[0]];
+        const P = (q, su, sn) => [cx + q[0] + su * h * u[0] + sn * h * n[0], cy + q[1] + su * h * u[1] + sn * h * n[1]];
+        out.push(place([P(a, -1, -1), P(b, 1, -1), P(b, 1, 1), P(a, -1, 1)], p.hex_rotate ? 90 : 0));
+      }
+    }
+  }
+  return out;
+}
+
+function backGeometry(p, g) {
+  const pos = [];
+  const z0 = p.thickness - 0.01;
+  const steps = 32, ys = Array.from({ length: steps + 1 }, (_, i) => g.sy0 + i * (g.sy1 - g.sy0) / steps);
+  const bands = p.profile === "flat" ? [[g.sy0, g.sy1]] : ys.slice(1).map((y, i) => [ys[i], y]);
+  const toRegion = q => [v => v[0] - g.sx0, v => g.sx1 - v[0], v => v[1] - g.sy0, v => g.sy1 - v[1]].reduce(clipHalf, q);
+  const prism = (poly, peak) => {
+    for (const [ya, yb] of bands) {
+      let q = clipHalf(clipHalf(poly, v => v[1] - ya), v => yb - v[1]);
+      if (q.length < 3 || Math.abs(area(q)) < 1e-6) continue;
+      if (area(q) < 0) q = q.reverse();
+      // profiled() is linear between its 32 envelope points, so each band's top is a plane.
+      const da = g.depthAt(ya, peak), db = g.depthAt(yb, peak);
+      const top = v => p.thickness + da + (db - da) * (v[1] - ya) / (yb - ya);
+      const put = (v, z) => pos.push(v[0], v[1], z);
+      for (let i = 1; i < q.length - 1; i++) {
+        put(q[0], top(q[0])); put(q[i], top(q[i])); put(q[i + 1], top(q[i + 1]));
+        put(q[0], z0); put(q[i + 1], z0); put(q[i], z0);
+      }
+      for (let i = 0; i < q.length; i++) {
+        const a = q[i], b = q[(i + 1) % q.length];
+        put(a, z0); put(b, z0); put(b, top(b));
+        put(a, z0); put(b, top(b)); put(a, top(a));
+      }
+    }
+  };
+  if (g.hasSupport) {
+    for (const piece of latticePieces(p, g)) prism(toRegion(piece), p.rib_height);
+    if (p.support_border || p.support === "ribs") {
+      const bw = p.rib_width, W = g.sx1 - g.sx0, Hh = g.sy1 - g.sy0;
+      for (const r of [rect(g.sx0, g.sy0, W, bw), rect(g.sx0, g.sy1 - bw, W, bw), rect(g.sx0, g.sy0, bw, Hh), rect(g.sx1 - bw, g.sy0, bw, Hh)])
+        prism(r, p.rib_height);
+    }
+  }
+  if (g.hasFlanges)
+    for (const x of [g.sx0, g.sx1 - p.flange_width]) prism(rect(x, g.sy0, p.flange_width, g.sy1 - g.sy0), p.flange_height);
+  if (!pos.length) return null;
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const PLATE_KEYS = ["hp", "thickness", "width_clearance", "front_chamfer", "hole_diameter", "hole_slot", "four_holes_min_hp",
+  "watermark", "watermark_size", "watermark_min_size", "watermark_depth", "watermark_layout", "watermark_margin", "watermark_from_bottom"];
+
+function applyPose(w, depth) {
+  // Centre the panel, then turn it. Front: the face toward you, as in the case.
+  // Back: as it lies on the bed, seen from above. As printed: face down on a bed.
+  model.position.set(-w / 2, -H / 2, 0);
+  posed.rotation.set(0, 0, 0); posed.position.set(0, 0, 0);
+  if (pose === "front") posed.rotation.y = Math.PI;
+  else if (pose === "print") posed.rotation.x = -Math.PI / 2;
+  extras.clear();
+  if (pose === "print") {
+    const bed = new T.Mesh(new T.BoxGeometry(w + 24, 1.6, H + 24), bedMat);
+    bed.position.y = -0.8 - 0.05;
+    extras.add(bed);
+  }
+}
+
+function fit() {
+  const box = new T.Box3().setFromObject(posed);
+  const c = box.getCenter(new T.Vector3());
+  const size = box.getSize(new T.Vector3());
+  const vfov = camera.fov * Math.PI / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  const dir = pose === "print" ? new T.Vector3(0.3, 1, 0.75) : new T.Vector3(0.35, 0.22, 1);
+  dir.normalize();
+  // Fit the bounding sphere in whichever field of view is tighter.
+  const r = size.length() / 2;
+  const d = r / Math.sin(Math.min(vfov, hfov) / 2) * 1.02;
+  camera.position.copy(c).addScaledVector(dir, d);
+  controls.target.copy(c);
+  controls.update();
+}
+
+function rebuild(force = false) {
+  if (pane.hidden || failed) return;
+  load().then(() => {
+    const p = window.panelModel.getState(), g = window.panelModel.geometry(p);
+    if (builtSTL && JSON.stringify(p) !== builtKey) { builtSTL = null; note.textContent = LIVE_NOTE; }
+    const key = JSON.stringify(p) + pose + (builtSTL ? "built" : "");
+    if (!force && key === lastKey) return;
+    lastKey = key;
+    mat.color.set(css("--model")); plateMat.color.copy(mat.color); bedMat.color.set(css("--rail-deep"));
+    document.querySelectorAll("[data-pose]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pose === pose)));
+    model.clear();
+    if (g.errors.length && !builtSTL) {
+      msg.textContent = g.errors[0];
+      msg.hidden = false; draw(); return;
+    }
+    msg.hidden = true;
+    try {
+      if (builtSTL) model.add(new T.Mesh(builtSTL, mat));
+      else {
+        const pk = PLATE_KEYS.map(k => p[k]).join("|");
+        if (pk !== plateKey || !plateGeo) { plateGeo?.dispose(); plateGeo = plateGeometry(p, g); plateKey = pk; }
+        model.add(new T.Mesh(plateGeo, plateMat));
+        const back = backGeometry(p, g);
+        if (back) model.add(new T.Mesh(back, mat));
+        note.textContent = g.hasWm && !font
+          ? LIVE_NOTE + " The watermark isn't shown, because a page opened from disk can't read its font."
+          : LIVE_NOTE;
+      }
+    } catch (err) {
+      msg.textContent = `The 3D preview couldn't build this panel (${err.message}). The drawings and the STL build still work.`;
+      msg.hidden = false; draw(); return;
+    }
+    applyPose(g.w);
+    const fk = `${p.hp}|${pose}`;
+    if (fk !== fitKey) { fitKey = fk; fit(); }
+    draw();
+  }).catch(err => {
+    failed = true;
+    msg.textContent = `The 3D view couldn't load (${err.message}). It needs a network connection for three.js; the drawings don't.`;
+    msg.hidden = false;
+  });
+}
+
+let raf = 0;
+window.addEventListener("panelchange", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => rebuild()); });
+document.querySelectorAll("[data-pose]").forEach(b => b.addEventListener("click", () => { pose = b.dataset.pose; rebuild(); }));
+document.getElementById("v3d-fit").addEventListener("click", () => { if (renderer) { fit(); draw(); } });
+// After an in-page OpenSCAD build, show the exact STL until a setting changes.
+window.addEventListener("panelbuilt", e => {
+  load().then(() => {
+    builtSTL = new STLLoader().parse(e.detail.stl);
+    builtKey = JSON.stringify(window.panelModel.getState());
+    note.textContent = `Showing ${e.detail.name}, the STL OpenSCAD just built. Change any setting to go back to the live preview.`;
+    rebuild(true);
+  });
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => rebuild(true));
 </script>
 </body>
 </html>

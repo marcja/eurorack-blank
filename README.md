@@ -20,7 +20,7 @@ The files are already oriented **front face down**, so drop one onto the plate a
 
 ## Making a different size
 
-The easiest way is the **[online configurator](https://marcja.github.io/eurorack-blank/)**. It shows what each setting does on a live drawing, builds the STL right in your browser, and gives you the exact command or Customizer preset for your panel.
+The easiest way is the **[online configurator](https://marcja.github.io/eurorack-blank/)**. It shows what each setting does on a live drawing and a 3D view you can turn, builds the STL right in your browser, and gives you the exact command or Customizer preset for your panel.
 
 The same page is in the repo as [`configurator.html`](configurator.html). To build STLs from a local copy, serve the folder first (`python3 -m http.server`, then open `localhost:8000/configurator.html`).
 
