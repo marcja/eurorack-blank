@@ -41,10 +41,35 @@ If you ask for a panel that's too wide for the bed, OpenSCAD stops with an error
 | `hole_diameter` | 3.2 mm | M3 screw clearance |
 | `hole_slot` | 2.0 mm | Stretches the holes sideways to allow for rail tolerances (0 = round) |
 | `four_holes_min_hp` | 10 | Width at which a second column of holes is added |
-| `ribs` / `ribs_min_hp` | on / 6 HP | Stiffening frame on the back of wider panels |
-| `rib_height`, `rib_width`, `rib_spacing` | 3 / 1.6 / 40 mm | Rib size and how far apart the ribs are |
-| `rail_clearance` | 10 mm | Keeps the ribs away from the rails at the top and bottom |
+| `support` | `isogrid` | Stiffening pattern on the back: `none`, `ribs`, `grid`, `diamond`, `isogrid` or `honeycomb` (see below) |
+| `support_min_hp` | 6 HP | Narrower panels are left flat |
+| `support_border` | on | Closes the pattern with a frame around the edge |
+| `rib_height`, `rib_width` | 3 / 1.2 mm | How deep and how thick the support walls are |
+| `cell_size` | 20 mm | Pattern pitch: rib spacing, grid square, triangle side, or hexagon width across the flats |
+| `diamond_angle` | 60° | Steepness of the diamond ribs |
+| `hex_rotate` | off | Turns the honeycomb cells 90° |
+| `rail_clearance` | 10 mm | Keeps the support away from the rails at the top and bottom |
+| `side_flanges` | on | Deep walls down both side edges |
+| `flange_height`, `flange_width` | 6 / 1.6 mm | How deep and how thick the flanges are |
+| `profile` | `arch` | `arch` makes the support deepest in the middle and shallower toward the rails; `flat` keeps it the same depth everywhere |
+| `arch_edge_ratio` | 0.5 | How deep the arch is at the rail ends, as a fraction of the middle |
 | `bed_x`, `bed_y` | 256 × 256 mm | Printer bed size, used for the width check |
+
+## Back support styles
+
+Wide printed panels can flex, so the back can carry a stiffening pattern. Every style stays within the area between the rails.
+
+- **ribs:** vertical ribs spaced evenly across the panel. Simple and quick to print.
+- **grid:** square cells. Stiff in both directions.
+- **diamond:** two sets of diagonal ribs. Good at resisting twist.
+- **isogrid** (default): triangular cells, the pattern used in aerospace panels. One set of ribs runs straight from rail to rail, and the diagonal sets resist twist.
+- **honeycomb:** hexagonal cells. Strong and light, and it looks good through a translucent filament.
+
+For any style, a smaller `cell_size` and a taller `rib_height` give a stiffer panel.
+
+**Side flanges** are deep walls down the left and right edges. A panel is held only at its top and bottom rails, so it bends like a plank spanning between them. Deep walls running in that direction add the most stiffness for the least plastic.
+
+**Arched profile:** a plank held at both ends bends most in the middle. With `profile = "arch"`, the support and flanges are deepest at mid-span and shallower toward the rails, so plastic goes where it does the most good.
 
 ## Dimensions
 
