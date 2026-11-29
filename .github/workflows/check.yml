@@ -65,6 +65,23 @@ jobs:
           fi
           grep -q "exceeds the bed" err.txt
 
+      - name: MakerWorld file is current and renders
+        run: |
+          python3 .github/scripts/makerworld.py
+          if ! git diff --exit-code -- makerworld/ || [ -n "$(git status --porcelain -- makerworld/)" ]; then
+            echo "::error::makerworld/eurorack_blank.scad is stale. Run python3 .github/scripts/makerworld.py and commit."; exit 1
+          fi
+          # Render from a copy with nothing beside it, as MakerWorld does
+          mkdir -p "$RUNNER_TEMP/mw"
+          cp makerworld/eurorack_blank.scad "$RUNNER_TEMP/mw/"
+          for hp in 1 12 46; do
+            $OPENSCAD --hardwarnings -D hp=$hp -o "$RUNNER_TEMP/out/mw_${hp}hp.stl" "$RUNNER_TEMP/mw/eurorack_blank.scad"
+          done
+          if $OPENSCAD -D hp=47 -o "$RUNNER_TEMP/out/mw_47.stl" "$RUNNER_TEMP/mw/eurorack_blank.scad" 2> mw_err.txt; then
+            echo "::error::hp=47 rendered in the MakerWorld file; it should be capped at 46"; exit 1
+          fi
+          grep -q "exceeds the bed" mw_err.txt
+
       - name: Upload renders on failure
         if: failure()
         uses: actions/upload-artifact@v4

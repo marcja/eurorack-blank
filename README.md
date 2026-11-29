@@ -24,6 +24,8 @@ The easiest way is the **[online configurator](https://marcja.github.io/eurorack
 
 The same page is in the repo as [`configurator.html`](configurator.html). To build STLs from a local copy, serve the folder first (`python3 -m http.server`, then open `localhost:8000/configurator.html`).
 
+**On MakerWorld:** [`makerworld/eurorack_blank.scad`](makerworld/eurorack_blank.scad) is a copy for MakerWorld's Parametric Model Maker, generated from the main model. It has no watermark (MakerWorld can't load the bundled font) and goes up to 46 HP, the most MakerWorld's plate layout handles.
+
 Otherwise, you need a recent [OpenSCAD](https://openscad.org) development snapshot. On a Mac, run `brew install --cask openscad@snapshot`. On Windows or Linux, get a snapshot from the [downloads page](https://openscad.org/downloads.html#snapshots). The older 2021.01 release (what plain `brew install openscad` gives you) can't size the watermark, so don't use it.
 
 **With the GUI:** open `eurorack_blank.scad` and use **Window → Customizer**. Set `hp`, press F6 to render, then F7 to export the STL.
