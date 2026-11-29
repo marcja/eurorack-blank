@@ -30,6 +30,9 @@ jobs:
 
       - name: Install OpenSCAD ${{ env.OPENSCAD_VERSION }}
         run: |
+          # GL libraries the AppImage links against but doesn't bundle
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libegl1 libopengl0 libgl1 libglx-mesa0 >/dev/null
           f="OpenSCAD-${OPENSCAD_VERSION}-x86_64.AppImage"
           curl -fsSL -o "$RUNNER_TEMP/$f" "https://files.openscad.org/snapshots/$f"
           echo "${OPENSCAD_SHA256}  $RUNNER_TEMP/$f" | sha256sum -c -
