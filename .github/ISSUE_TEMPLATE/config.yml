@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Online configurator
+    url: https://marcja.github.io/eurorack-blank/
+    about: Make a panel in a size or style that isn't in stl/, right in your browser.
+  - name: Printing tips
+    url: https://github.com/marcja/eurorack-blank#printing-tips
+    about: Slicer settings that fixed most fit and finish problems in test prints.

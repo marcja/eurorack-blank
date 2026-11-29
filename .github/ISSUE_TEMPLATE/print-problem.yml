@@ -1,0 +1,39 @@
+name: Print or fit problem
+description: A panel printed badly, doesn't fit the rails, or doesn't sit flush.
+labels: [print]
+body:
+  - type: markdown
+    attributes:
+      value: Check the [printing tips](https://github.com/marcja/eurorack-blank#printing-tips) first; most fit problems come from elephant's foot or the wrong plate type.
+  - type: input
+    id: panel
+    attributes:
+      label: Panel
+      description: HP, and which file or settings you used (a shipped STL, the configurator, or an `openscad -D ...` command).
+      placeholder: "8 HP from the configurator, support = honeycomb"
+    validations:
+      required: true
+  - type: input
+    id: printer
+    attributes:
+      label: Printer, plate and filament
+      placeholder: "Bambu X2D, Cool Plate SuperTack, Bambu PLA Basic"
+    validations:
+      required: true
+  - type: textarea
+    id: slicer
+    attributes:
+      label: Slicer settings that differ from the printing tips
+      description: Layer height, bed temperature, elephant's foot compensation, and so on.
+  - type: input
+    id: case
+    attributes:
+      label: Eurorack case or rails
+      description: Brand and model, if it's a fit problem.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, what you got, and photos if you can.
+    validations:
+      required: true
