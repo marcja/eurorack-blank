@@ -24,7 +24,7 @@ gh release create vX.Y.Z stl/eurorack_blank_{1,2,4,12,50}hp.stl --title vX.Y.Z -
 
 CI (`.github/workflows/check.yml`) re-renders every shipped size with a pinned OpenSCAD AppImage and compares geometry against `stl/` with `.github/scripts/compare_stl.py`, so a push with stale STLs goes red. When you upgrade OpenSCAD locally, bump `OPENSCAD_VERSION` and `OPENSCAD_SHA256` there to match (snapshots are at files.openscad.org/snapshots). If the shipped sizes change, update `SIZES` there and the README table too.
 
-Repo settings: `main` is protected by a ruleset (no deletion, no force-push, linear history; direct pushes are fine), only squash merges are allowed, and `v*` tags are immutable. Releases are tagged `vX.Y.Z` with the shipped STLs attached; cut a new one when the geometry changes.
+Repo settings: `main` is protected by a ruleset (no deletion, no force-push, linear history; direct pushes are fine), only squash merges are allowed, and `v*` tags are immutable. Releases are tagged `vX.Y.Z` with the shipped STLs attached; cut a new one when the geometry changes. The GitHub social preview card is rendered from the real model by `.github/social/render.sh` (scene and tuned camera/lights in `scene.html`); re-run it when the panels' look changes, then upload `social-preview.png` by hand in Settings, since GitHub has no API for it.
 
 After geometry changes, render previews at an edge size (1 HP), a mid size (12 HP) and the max (50 HP), and look at them before delivering. The `/openscad` skill's `multi-preview.sh` angles don't suit a face-down panel: its "top" view shows the back, and none of them shows the face the right way round. Render the two views that matter directly:
 

@@ -1,0 +1,107 @@
+<!doctype html>
+<!--
+  GitHub social preview card (1280x640). Panels are the real model, exported by
+  render.sh as p<HP>.stl next to this file, lit with three.js and screenshotted
+  by headless Chrome. Any value in D can be overridden for a test render with a
+  query string, e.g. scene.html?cd=600&el=20 (see render.sh).
+-->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&display=block" rel="stylesheet">
+<style>
+@font-face { font-family: "BC"; src: url(BarlowCondensed-Bold.ttf); font-display: block; }
+:root { --plate:#25292D; --ink:#EAE7DF; --ink2:#98A1A8; }
+html,body { margin:0; width:1280px; height:640px; overflow:hidden; background:var(--plate); }
+canvas { position:absolute; inset:0; width:1280px; height:640px; }
+.copy { position:absolute; left:72px; top:0; bottom:0; display:flex; flex-direction:column; justify-content:center; width:440px; }
+h1 { font-family:"BC"; font-weight:700; color:var(--ink); font-size:66px; line-height:.94; letter-spacing:-.4px; margin:0 0 24px; }
+.mark { position:absolute; top:56px; right:72px; font-family:"BC"; font-weight:700; font-size:24px; line-height:1; letter-spacing:.6px; color:var(--ink2); text-align:right; }
+p { max-width:370px; font-family:"Barlow"; color:var(--ink2); font-size:23px; line-height:1.35; margin:0; }
+.vig { position:absolute; inset:0; background:radial-gradient(ellipse at 62% 55%, transparent 45%, rgba(0,0,0,.45) 100%); pointer-events:none; }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<div class="vig"></div>
+<div class="mark">DORMANT<br>AUDIO</div>
+<div class="copy">
+  <h1>Eurorack blank<br>panels your way</h1>
+  <p>Customize width and support structure. Export STLs. Slice and print in your favorite color.</p>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+
+// Tuned defaults: camera (ca/ce azimuth/elevation, cd distance, lx/ly look-at
+// offset, fov), key light (az/el direction, key strength), fill, rim, exposure.
+const D = { panels:"1,2,6,8,10,14", cd:630, ca:-60, ce:38, lx:-84, ly:-18, fov:24,
+            az:195, el:17, key:4, fill:0.55, rim:0.5, exp:1.0 };
+const Q = new URLSearchParams(location.search);
+const P = { get: k => Q.get(k) ?? String(D[k]) };
+const W = 1280, H = 640;
+const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = +P.get("exp");
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#25292D");
+THREE.Object3D.DEFAULT_UP.set(0,0,1);
+
+// build plate: dark, finely textured
+const tex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d"), d = g.createImageData(512,512);
+  for (let i=0;i<d.data.length;i+=4){ const v = 44 + Math.random()*22; d.data[i]=v; d.data[i+1]=v+2; d.data[i+2]=v+5; d.data[i+3]=255; }
+  g.putImageData(d,0,0);
+  const t = new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(60,60); t.colorSpace=THREE.SRGBColorSpace; return t;
+})();
+const plate = new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),
+  new THREE.MeshStandardMaterial({ map:tex, roughness:.62, metalness:0 }));
+plate.receiveShadow = true; scene.add(plate);
+
+const pla = new THREE.MeshStandardMaterial({ color:"#E7E3D8", roughness:.72, metalness:0 });
+const sizes = P.get("panels").split(",").map(Number), gap = 9;
+const loader = new STLLoader();
+const geoms = await Promise.all(sizes.map(hp => loader.loadAsync(`p${hp}.stl`)));
+let x = 0;
+const group = new THREE.Group();
+geoms.forEach((g, i) => {
+  g.computeBoundingBox();
+  const m = new THREE.Mesh(g, pla);
+  m.castShadow = m.receiveShadow = true;
+  m.position.set(x, (i%2 ? 6 : 0), 0);   // slight stagger, as parts land on a plate
+  x += g.boundingBox.max.x + gap;
+  group.add(m);
+});
+scene.add(group);
+const span = x - gap;
+const cx = span/2, cy = 64;
+
+// lights: low warm key raking across the ribs, cool sky fill
+const key = new THREE.DirectionalLight("#FFEBD2", +P.get("key"));
+const az = +P.get("az") * Math.PI/180, el = +P.get("el") * Math.PI/180;
+key.position.set(cx + 400*Math.cos(az)*Math.cos(el), cy + 400*Math.sin(az)*Math.cos(el), 400*Math.sin(el));
+key.target.position.set(cx, cy, 0); scene.add(key.target);
+key.castShadow = true;
+key.shadow.mapSize.set(4096,4096);
+Object.assign(key.shadow.camera, { left:-200, right:200, top:200, bottom:-200, near:1, far:1000 });
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
+scene.add(key);
+const rim = new THREE.DirectionalLight("#FFD9B0", +P.get("rim"));
+rim.position.set(cx - 300, cy + 300, 160); scene.add(rim);
+scene.add(new THREE.HemisphereLight("#C9CED3", "#4A4540", +P.get("fill")));
+
+// camera: low, from the front-right, panels receding to the left
+const cam = new THREE.PerspectiveCamera(+P.get("fov"), W/H, 1, 3000);
+const ca = +P.get("ca") * Math.PI/180, ce = +P.get("ce") * Math.PI/180, cd = +P.get("cd");
+const look = new THREE.Vector3(cx + +P.get("lx"), cy + +P.get("ly"), 0);
+cam.position.set(look.x + cd*Math.cos(ca)*Math.cos(ce), look.y + cd*Math.sin(ca)*Math.cos(ce), cd*Math.sin(ce));
+cam.up.set(0,0,1); cam.lookAt(look);
+renderer.render(scene, cam);
+document.title = "ready";
+</script>
+</body></html>
