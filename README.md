@@ -2,6 +2,8 @@
 
 [![Check model](https://github.com/marcja/eurorack-blank/actions/workflows/check.yml/badge.svg)](https://github.com/marcja/eurorack-blank/actions/workflows/check.yml)
 
+![Six blank panels of different widths and support patterns, rendered from the model in cream PETG on a dark background](media/social/social-preview.png)
+
 3D-printable blank panels for Eurorack cases, in any width from **1 HP to 50 HP**. A single parametric OpenSCAD file generates every size. It's tuned for a Bambu Lab X2D, but any printer with a bed at least 128.5 mm deep will work.
 
 ## Just want to print one?
