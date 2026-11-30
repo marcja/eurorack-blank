@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate makerworld/eurorack_blank.scad from eurorack_blank.scad.
+"""Generate dist/makerworld/eurorack_blank.scad from src/eurorack_blank.scad.
 
 MakerWorld's Parametric Model Maker runs a single self-contained .scad on its
 own servers: it can't load the bundled Barlow TTF, textmetrics() isn't known to
@@ -11,20 +11,20 @@ Every cut matches exact anchor text and exits non-zero if an anchor is gone,
 so a refactor of the main model fails here (and in CI) instead of silently
 shipping a broken MakerWorld file.
 
-Usage: python3 .github/scripts/makerworld.py   (run from anywhere)
+Usage: python3 tools/makerworld.py   (run from anywhere)
 """
 import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-SRC = ROOT / "eurorack_blank.scad"
-OUT = ROOT / "makerworld" / "eurorack_blank.scad"
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "eurorack_blank.scad"
+OUT = ROOT / "dist" / "makerworld" / "eurorack_blank.scad"
 
 MW_BED = 235      # mm; PMM auto-arrange ceiling, both axes
 MW_MAX_HP = 46    # floor((235 + 0.3) / 5.08)
 
 HEADER = f"""\
-// GENERATED from eurorack_blank.scad by .github/scripts/makerworld.py; don't edit.
+// GENERATED from src/eurorack_blank.scad by tools/makerworld.py; don't edit.
 // MakerWorld (Parametric Model Maker) edition: no watermark, max {MW_MAX_HP} HP.
 // Full model, configurator and STLs: https://github.com/marcja/eurorack-blank
 //

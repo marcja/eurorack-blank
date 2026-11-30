@@ -6,7 +6,7 @@
 
 ## Just want to print one?
 
-Download a ready-made file from the [latest release](https://github.com/marcja/eurorack-blank/releases/latest), or grab it from [`stl/`](stl/):
+Download a ready-made file from the [latest release](https://github.com/marcja/eurorack-blank/releases/latest), or grab it from [`dist/stl/`](dist/stl/):
 
 | File | Width |
 |---|---|
@@ -22,18 +22,18 @@ The files are already oriented **front face down**, so drop one onto the plate a
 
 The easiest way is the **[online configurator](https://marcja.github.io/eurorack-blank/)**. It shows what each setting does on a live drawing and a 3D view you can turn, builds the STL right in your browser, and gives you the exact command or Customizer preset for your panel.
 
-The same page is in the repo as [`configurator.html`](configurator.html). To build STLs from a local copy, serve the folder first (`python3 -m http.server`, then open `localhost:8000/configurator.html`).
+The same page is in the repo as [`web/index.html`](web/index.html). To build STLs from a local copy, serve it first (`python3 -m http.server -d web`, then open `localhost:8000`).
 
-**On MakerWorld:** [`makerworld/eurorack_blank.scad`](makerworld/eurorack_blank.scad) is a copy for MakerWorld's Parametric Model Maker, generated from the main model. It has no watermark (MakerWorld can't load the bundled font) and goes up to 46 HP, the most MakerWorld's plate layout handles.
+**On MakerWorld:** [`dist/makerworld/eurorack_blank.scad`](dist/makerworld/eurorack_blank.scad) is a copy for MakerWorld's Parametric Model Maker, generated from the main model. It has no watermark (MakerWorld can't load the bundled font) and goes up to 46 HP, the most MakerWorld's plate layout handles.
 
 Otherwise, you need a recent [OpenSCAD](https://openscad.org) development snapshot. On a Mac, run `brew install --cask openscad@snapshot`. On Windows or Linux, get a snapshot from the [downloads page](https://openscad.org/downloads.html#snapshots). The older 2021.01 release (what plain `brew install openscad` gives you) can't size the watermark, so don't use it.
 
-**With the GUI:** open `eurorack_blank.scad` and use **Window → Customizer**. Set `hp`, press F6 to render, then F7 to export the STL.
+**With the GUI:** open [`src/eurorack_blank.scad`](src/eurorack_blank.scad) and use **Window → Customizer**. Set `hp`, press F6 to render, then F7 to export the STL.
 
 **From the command line:**
 
 ```sh
-openscad -D hp=8 -o stl/eurorack_blank_8hp.stl eurorack_blank.scad
+openscad -D hp=8 -o eurorack_blank_8hp.stl src/eurorack_blank.scad
 ```
 
 If you ask for a panel that's too wide for the bed, OpenSCAD stops with an error that tells you the maximum.
@@ -93,10 +93,10 @@ Every panel from 4 HP up carries a subtle **DORMANT AUDIO** debossed into the fa
 To make a panel without the watermark, untick `watermark` in the Customizer, or from the command line:
 
 ```sh
-openscad -D hp=8 -D watermark=false -o stl/eurorack_blank_8hp_plain.stl eurorack_blank.scad
+openscad -D hp=8 -D watermark=false -o eurorack_blank_8hp_plain.stl src/eurorack_blank.scad
 ```
 
-The face prints against the bed, so the letters are gaps in the first layer. The layer above bridges over them, which gives the inside of the letters a slightly different texture. The letters are two layers deep and thinned by 0.15 mm (`watermark_grow`). Elephant's foot compensation shrinks the whole first layer, which widens every letter by 0.15 mm on each side; at 4 mm the gaps between letters and the islands inside O, D and A are only 0.3–0.7 mm wide, so without the thinning they close up and the letters run together. The second layer isn't compensated, so it keeps the true shapes. These settings won a 24-variant test print of depth, thinning and letter spacing. The result is a quiet mark rather than a printed label. The font lives in [`fonts/`](fonts/) under the SIL Open Font License, so the model renders the same on any machine.
+The face prints against the bed, so the letters are gaps in the first layer. The layer above bridges over them, which gives the inside of the letters a slightly different texture. The letters are two layers deep and thinned by 0.15 mm (`watermark_grow`). Elephant's foot compensation shrinks the whole first layer, which widens every letter by 0.15 mm on each side; at 4 mm the gaps between letters and the islands inside O, D and A are only 0.3–0.7 mm wide, so without the thinning they close up and the letters run together. The second layer isn't compensated, so it keeps the true shapes. These settings won a 24-variant test print of depth, thinning and letter spacing. The result is a quiet mark rather than a printed label. The font lives in [`src/fonts/`](src/fonts/) under the SIL Open Font License, so the model renders the same on any machine.
 
 ## Dimensions
 
@@ -133,6 +133,16 @@ These panels are printed on a **Bambu Lab X2D** in **Bambu PLA Basic** on a **Ba
 - **Heat:** PLA softens at around 55–60 °C. A typical case runs well below that, but keep PLA blanks away from a hot power supply.
 - **Thin panels:** a 1 HP panel leaves under 1 mm of plastic beside the screw hole, so don't overtighten the screw.
 - **Check the fit first:** print a 4 HP panel and test it next to a real module before printing a whole set. If it's tight, increase `width_clearance`.
+
+## What's in the repo
+
+| Folder | What it holds |
+|---|---|
+| [`src/`](src/) | The model, `eurorack_blank.scad`, and the watermark font it loads |
+| [`web/`](web/) | The configurator, published to GitHub Pages |
+| [`dist/`](dist/) | Files generated from the model: the shipped STLs and the MakerWorld edition. Don't edit them by hand |
+| [`tools/`](tools/) | Scripts that generate and check `dist/` |
+| [`media/`](media/) | Render scripts and images for the GitHub social card and the MakerWorld listing |
 
 ## Problems or ideas?
 

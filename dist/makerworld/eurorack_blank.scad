@@ -1,4 +1,4 @@
-// GENERATED from eurorack_blank.scad by .github/scripts/makerworld.py; don't edit.
+// GENERATED from src/eurorack_blank.scad by tools/makerworld.py; don't edit.
 // MakerWorld (Parametric Model Maker) edition: no watermark, max 46 HP.
 // Full model, configurator and STLs: https://github.com/marcja/eurorack-blank
 //

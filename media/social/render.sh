@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Renders the GitHub social preview card to .github/social/social-preview.png.
+# Renders the GitHub social preview card to media/social/social-preview.png.
 # Upload it by hand afterwards (Settings -> General -> Social preview); GitHub
 # has no API for it.
 #
 # Needs: openscad (the snapshot cask CI pins), Google Chrome, python3, and
 # macOS sips for the downscale. Run from anywhere:
-#   .github/social/render.sh                # the card
-#   .github/social/render.sh "cd=600&el=20" # try other camera/light values (see D in scene.html)
+#   media/social/render.sh                # the card
+#   media/social/render.sh "cd=600&el=20" # try other camera/light values (see D in scene.html)
 #
 # The panels and their support styles are set here; the scene lays out
 # whatever p<HP>.stl files it is told about, in this order.
@@ -25,10 +25,10 @@ for spec in $PANELS; do
   hp=${spec%%:*} style=${spec#*:}
   args=(-D hp=$hp)
   [[ $style != default ]] && args+=(-D "support=\"$style\"")
-  openscad $args -o "$work/p$hp.stl" "$repo/eurorack_blank.scad" 2>/dev/null
+  openscad $args -o "$work/p$hp.stl" "$repo/src/eurorack_blank.scad" 2>/dev/null
   hps+=$hp
 done
-cp "$here/scene.html" "$repo/fonts/BarlowCondensed-Bold.ttf" "$work/"
+cp "$here/scene.html" "$repo/src/fonts/BarlowCondensed-Bold.ttf" "$work/"
 
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1])')
 python3 -m http.server $port --directory "$work" >/dev/null 2>&1 &

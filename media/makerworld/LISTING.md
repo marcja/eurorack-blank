@@ -1,14 +1,14 @@
 # MakerWorld listing
 
-Everything for the listing of [`../eurorack_blank.scad`](../eurorack_blank.scad), in the order of the draft form.
+Everything for the listing of [`dist/makerworld/eurorack_blank.scad`](../../dist/makerworld/eurorack_blank.scad), in the order of the draft form.
 
 ## Raw model files
 
-`eurorack_blank.scad` from `makerworld/`, with **Open Source** ticked.
+`eurorack_blank.scad` from `dist/makerworld/`, with **Open Source** ticked.
 
 ## Pictures & videos
 
-Re-render after the model's look changes: `makerworld/listing/render.sh`. Shots are defined in `scene.html`.
+Re-render after the model's look changes: `media/makerworld/render.sh`. Shots are defined in `scene.html`.
 
 | Slot | File | Shows |
 |---|---|---|

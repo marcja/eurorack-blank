@@ -50,8 +50,8 @@ jobs:
           status=0
           for hp in $SIZES; do
             out="$RUNNER_TEMP/out/eurorack_blank_${hp}hp.stl"
-            $OPENSCAD --hardwarnings -D hp=$hp -o "$out" eurorack_blank.scad
-            python3 .github/scripts/compare_stl.py "stl/eurorack_blank_${hp}hp.stl" "$out" || status=1
+            $OPENSCAD --hardwarnings -D hp=$hp -o "$out" src/eurorack_blank.scad
+            python3 tools/compare_stl.py "dist/stl/eurorack_blank_${hp}hp.stl" "$out" || status=1
           done
           if [ $status -ne 0 ]; then
             echo "::error::Shipped STLs are stale. Regenerate them (see CLAUDE.md) and commit."
@@ -60,20 +60,20 @@ jobs:
 
       - name: Oversize panel is rejected
         run: |
-          if $OPENSCAD -D hp=51 -o "$RUNNER_TEMP/out/51.stl" eurorack_blank.scad 2> err.txt; then
+          if $OPENSCAD -D hp=51 -o "$RUNNER_TEMP/out/51.stl" src/eurorack_blank.scad 2> err.txt; then
             echo "::error::hp=51 rendered; the bed-width assertion should have failed"; exit 1
           fi
           grep -q "exceeds the bed" err.txt
 
       - name: MakerWorld file is current and renders
         run: |
-          python3 .github/scripts/makerworld.py
-          if ! git diff --exit-code -- makerworld/ || [ -n "$(git status --porcelain -- makerworld/)" ]; then
-            echo "::error::makerworld/eurorack_blank.scad is stale. Run python3 .github/scripts/makerworld.py and commit."; exit 1
+          python3 tools/makerworld.py
+          if ! git diff --exit-code -- dist/makerworld/ || [ -n "$(git status --porcelain -- dist/makerworld/)" ]; then
+            echo "::error::dist/makerworld/eurorack_blank.scad is stale. Run python3 tools/makerworld.py and commit."; exit 1
           fi
           # Render from a copy with nothing beside it, as MakerWorld does
           mkdir -p "$RUNNER_TEMP/mw"
-          cp makerworld/eurorack_blank.scad "$RUNNER_TEMP/mw/"
+          cp dist/makerworld/eurorack_blank.scad "$RUNNER_TEMP/mw/"
           for hp in 1 12 46; do
             $OPENSCAD --hardwarnings -D hp=$hp -o "$RUNNER_TEMP/out/mw_${hp}hp.stl" "$RUNNER_TEMP/mw/eurorack_blank.scad"
           done

@@ -1,14 +1,14 @@
 #!/bin/zsh
-# Renders the MakerWorld listing images into makerworld/listing/images/.
+# Renders the MakerWorld listing images into media/makerworld/images/.
 # Shots (size, panels, camera, copy) live in SHOTS in scene.html; this script
-# exports every panel they mention from makerworld/eurorack_blank.scad (the
+# exports every panel they mention from dist/makerworld/eurorack_blank.scad (the
 # file MakerWorld runs, so no watermark), then screenshots each shot.
 #
 # Needs: openscad (the snapshot cask CI pins), Google Chrome, python3, and
 # macOS sips for the downscale. Run from anywhere:
-#   makerworld/listing/render.sh            # every shot
-#   makerworld/listing/render.sh styles     # just one
-#   QUERY="keyAz=150&keyEl=20" OUT=/tmp/x makerworld/listing/render.sh profile   # try lighting
+#   media/makerworld/render.sh            # every shot
+#   media/makerworld/render.sh styles     # just one
+#   QUERY="keyAz=150&keyEl=20" OUT=/tmp/x media/makerworld/render.sh profile   # try lighting
 set -euo pipefail
 
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -31,10 +31,10 @@ for spec in $specs; do
   [[ $prof == f ]] && prof=arch
   f="$hp-$sup-$prof.stl"
   [[ -n ${done[$f]:-} ]] && continue
-  openscad -D hp=$hp -D "support=\"$sup\"" -D "profile=\"$prof\"" -o "$work/$f" "$repo/makerworld/eurorack_blank.scad" 2>/dev/null
+  openscad -D hp=$hp -D "support=\"$sup\"" -D "profile=\"$prof\"" -o "$work/$f" "$repo/dist/makerworld/eurorack_blank.scad" 2>/dev/null
   done[$f]=1
 done
-cp "$here/scene.html" "$repo/fonts/BarlowCondensed-Bold.ttf" "$work/"
+cp "$here/scene.html" "$repo/src/fonts/BarlowCondensed-Bold.ttf" "$work/"
 
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1])')
 python3 -m http.server $port --directory "$work" >/dev/null 2>&1 &
