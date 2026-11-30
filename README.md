@@ -63,8 +63,8 @@ If you ask for a panel that's too wide for the bed, OpenSCAD stops with an error
 | `arch_edge_ratio` | 0.5 | How deep the arch is at the rail ends, as a fraction of the middle |
 | `watermark` | on | Debosses "DORMANT AUDIO" into the face (see below) |
 | `watermark_size` | 4 mm | Text size |
-| `watermark_depth` | 0.2 mm | How deep the letters go. One 0.2 mm layer prints crispest; keep it a multiple of your layer height. |
-| `watermark_grow` | 0.1 mm | Widens the letters to make up for the squashed first layer closing them in |
+| `watermark_depth` | 0.4 mm | How deep the letters go: two 0.2 mm layers. Keep it a multiple of your layer height. |
+| `watermark_grow` | −0.15 mm | Thins (−) or widens (+) the letters. −0.15 cancels the slicer's 0.15 mm elephant's foot compensation, which widens the letters on the first layer |
 | `watermark_layout` | `two lines` | `two lines` ("DORMANT" over "AUDIO"), `one line`, or `auto` (one line if it fits, otherwise two) |
 | `watermark_margin`, `watermark_from_bottom` | 1.5 / 7 mm | Gap from the right edge and baseline height above the bottom edge |
 | `watermark_min_size` | 3 mm | Text is shrunk to fit narrow panels, but never below this size; panels needing anything smaller get no watermark |
@@ -96,7 +96,7 @@ To make a panel without the watermark, untick `watermark` in the Customizer, or 
 openscad -D hp=8 -D watermark=false -o stl/eurorack_blank_8hp_plain.stl eurorack_blank.scad
 ```
 
-The face prints against the bed, so the letters are gaps in the first layer. The layer above bridges over them, which gives the inside of the letters a slightly different texture. The letters are one layer deep and widened by `watermark_grow`. A deeper deboss bridges over a taller gap and comes out stripy, and the squashed first layer closes the letters in, which blurs them. The result is a quiet mark rather than a printed label. The font lives in [`fonts/`](fonts/) under the SIL Open Font License, so the model renders the same on any machine.
+The face prints against the bed, so the letters are gaps in the first layer. The layer above bridges over them, which gives the inside of the letters a slightly different texture. The letters are two layers deep and thinned by 0.15 mm (`watermark_grow`). Elephant's foot compensation shrinks the whole first layer, which widens every letter by 0.15 mm on each side; at 4 mm the gaps between letters and the islands inside O, D and A are only 0.3–0.7 mm wide, so without the thinning they close up and the letters run together. The second layer isn't compensated, so it keeps the true shapes. These settings won a 24-variant test print of depth, thinning and letter spacing. The result is a quiet mark rather than a printed label. The font lives in [`fonts/`](fonts/) under the SIL Open Font License, so the model renders the same on any machine.
 
 ## Dimensions
 
@@ -119,9 +119,9 @@ These panels are printed on a **Bambu Lab X2D** in **Bambu PLA Basic** on a **Ba
 | Plate type | Bambu Cool Plate SuperTack | Choosing the wrong plate in the slicer is a common cause of bad first layers |
 | Filament preset | Bambu PLA Basic, stock | Leave the nozzle temperature at the preset (Bambu's range is 190–230 °C) |
 | Bed temperature | 35–45 °C | Use the low end if you see elephant's foot (a bulge at the bottom edge); a hot bed makes it worse |
-| Layer height | 0.2 mm, first layer 0.2 mm | Makes the 0.2 mm watermark exactly one layer deep |
+| Layer height | 0.2 mm, first layer 0.2 mm | Makes the 0.4 mm watermark exactly two layers deep |
 | Infill | 100% | The plate is only 10 layers thick; solid is flattest and stiffest |
-| Elephant's foot compensation | 0.15 mm | Test panels at this value fit the rack exactly. The model already chamfers the face edges and widens the letters (`watermark_grow`), so if the letters print fat, lower `watermark_grow` rather than this, which would change the fit |
+| Elephant's foot compensation | 0.15 mm | Test panels at this value fit the rack exactly. The model already chamfers the face edges and thins the letters to match (`watermark_grow` = −0.15). If you use a different value here, set `watermark_grow` to its negative |
 | Only one wall on first layer | On | The slicer wraps walls around every letter, which leaves a visible halo of a different line pattern around the text. One wall keeps it tight |
 | Bottom surface pattern | Monotonic line | Keeps the face lines running one way, right up to the letters |
 | Brim | Off | It leaves a lip on the edges that butt against neighbouring panels |

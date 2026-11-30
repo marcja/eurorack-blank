@@ -56,8 +56,8 @@ arch_edge_ratio = 0.5;        // [0.1:0.05:1] Depth at the rail ends as a fracti
 watermark = true;             // Deboss the brand on the face
 watermark_size = 4.0;         // [2.5:0.25:8] Font size in mm (roughly cap height)
 watermark_min_size = 3.0;     // [2:0.25:5] Shrink to fit down to this; below it, omit (strokes stop printing cleanly)
-watermark_depth = 0.2;        // [0.1:0.1:1] Depth; one layer (0.2) is crispest, deeper reads more but the letter floors bridge
-watermark_grow = 0.1;         // [0:0.05:0.3] Widen the letters to offset first-layer squish closing them in
+watermark_depth = 0.4;        // [0.1:0.1:1] Depth; two layers (0.4) so the second layer, untouched by elephant's foot compensation, keeps the letter shapes
+watermark_grow = -0.15;       // [-0.3:0.05:0.3] Widen (+) or thin (-) the letters; -0.15 cancels the slicer's 0.15 mm elephant's foot compensation, which widens them on the first layer
 watermark_layout = "two lines"; // [two lines, one line, auto]
 watermark_margin = 1.5;       // [0.5:0.25:5] Gap from the right edge
 watermark_from_bottom = 7.0;  // [6.5:0.5:40] Baseline height above the bottom edge (>= 6.5 clears the screw heads)

@@ -606,10 +606,10 @@ const PARAMS = [
     help: "Roughly the height of the capitals." },
   { key: "watermark_min_size", type: "num", min: 2, max: 5, step: 0.25, def: 3.0, unit: "mm", label: "Smallest text", hl: "watermark", when: p => p.watermark,
     help: "On narrow panels the text shrinks to fit, but never below this size. If it would need to, the panel gets no watermark." },
-  { key: "watermark_depth", type: "num", min: 0.1, max: 1, step: 0.1, def: 0.2, unit: "mm", label: "Depth", hl: "watermark", when: p => p.watermark,
-    help: "Keep it a multiple of your layer height. One 0.2 mm layer prints crispest; deeper reads more, but the letter floors are bridged and come out stripy." },
-  { key: "watermark_grow", type: "num", min: 0, max: 0.3, step: 0.05, def: 0.1, unit: "mm", label: "Letter widening", hl: "watermark", when: p => p.watermark,
-    help: "Widens the letters slightly, because the squashed first layer closes them in. Raise it if the letters print blurry." },
+  { key: "watermark_depth", type: "num", min: 0.1, max: 1, step: 0.1, def: 0.4, unit: "mm", label: "Depth", hl: "watermark", when: p => p.watermark,
+    help: "Keep it a multiple of your layer height. Two 0.2 mm layers: the second keeps the letter shapes crisp." },
+  { key: "watermark_grow", type: "num", min: -0.3, max: 0.3, step: 0.05, def: -0.15, unit: "mm", label: "Letter width", hl: "watermark", when: p => p.watermark,
+    help: "Negative thins the letters. The default, −0.15, cancels 0.15 mm of elephant's foot compensation in the slicer, which widens the letters on the first layer; set it to the negative of your value." },
   { key: "watermark_layout", type: "enum", def: "two lines", label: "Layout", hl: "watermark", when: p => p.watermark,
     options: ["two lines", "one line", "auto"],
     optHelp: {
@@ -755,7 +755,7 @@ function watermarkSVG(p, g, cls = "") {
   const x = g.w - p.watermark_margin;
   return lines.map((t, i) => {
     const base = p.watermark_from_bottom + (lines.length - 1 - i) * g.wmSize * WM.lead;
-    return `<text class="d-wm ${cls}" x="${fmt(x, 3)}" y="${fmt(PANEL_H - base, 3)}" text-anchor="end" stroke-width="${fmt(2 * p.watermark_grow, 3)}" font-size="${fmt(g.wmSize * WM.em, 3)}" textLength="${fmt(WM.adv[t] * g.wmSize, 3)}" lengthAdjust="spacingAndGlyphs">${t}</text>`;
+    return `<text class="d-wm ${cls}" x="${fmt(x, 3)}" y="${fmt(PANEL_H - base, 3)}" text-anchor="end" stroke-width="${fmt(2 * Math.abs(p.watermark_grow), 3)}"${p.watermark_grow < 0 ? ' style="stroke: var(--pla)"' : ""} font-size="${fmt(g.wmSize * WM.em, 3)}" textLength="${fmt(WM.adv[t] * g.wmSize, 3)}" lengthAdjust="spacingAndGlyphs">${t}</text>`;
   }).join("");
 }
 
