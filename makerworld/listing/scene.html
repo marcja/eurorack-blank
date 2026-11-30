@@ -1,0 +1,225 @@
+<!doctype html>
+<!--
+  MakerWorld listing images. Panels are the real MakerWorld model, exported by
+  render.sh as <hp>-<support>-<profile>.stl next to this file, lit with three.js
+  and screenshotted by headless Chrome. ?shot=<name> picks an entry in SHOTS;
+  ?panels=... is set by render.sh from the same table.
+-->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=block" rel="stylesheet">
+<style>
+@font-face { font-family: "BC"; src: url(BarlowCondensed-Bold.ttf); font-display: block; }
+:root { --plate:#25292D; --ink:#EAE7DF; --ink2:#98A1A8; --accent:#E8A24A; }
+html,body { margin:0; overflow:hidden; background:var(--plate); }
+canvas { position:absolute; inset:0; }
+.vig { position:absolute; inset:0; background:radial-gradient(ellipse at 55% 58%, transparent 45%, rgba(0,0,0,.45) 100%); pointer-events:none; }
+.copy { position:absolute; }
+h1 { font-family:"BC"; font-weight:700; color:var(--ink); line-height:.94; letter-spacing:-.4px; margin:0 0 .35em; }
+p  { font-family:"Barlow"; color:var(--ink2); line-height:1.35; margin:0; }
+.chips { display:flex; flex-wrap:wrap; gap:12px; margin-top:26px; }
+.chip { font-family:"Barlow"; font-weight:600; color:var(--plate); background:var(--ink); border-radius:999px; padding:8px 18px; font-size:22px; }
+.chip.a { background:var(--accent); }
+.mark { position:absolute; font-family:"BC"; font-weight:700; font-size:26px; line-height:1; letter-spacing:.6px; color:var(--ink2); text-align:right; }
+.lbl { position:absolute; transform:translate(-50%,0); font-family:"BC"; font-weight:700; color:var(--ink); font-size:30px; letter-spacing:.5px; white-space:nowrap; text-align:center; }
+.lbl small { display:block; font-family:"Barlow"; font-weight:400; font-size:20px; color:var(--ink2); letter-spacing:0; margin-top:2px; }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<div class="vig"></div>
+<script type="module">
+import * as THREE from "three";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+
+const CREAM = "#E7E3D8";
+const MIX = ["#E7E3D8", "#E8A24A", "#8FB3A0", "#7F9BC4", "#D86F5A", "#F2F0EA"];
+
+// Each shot: canvas size, panel rows (render.sh exports the STLs it lists),
+// camera azimuth/elevation, the rect (fractions of the image) the panels are
+// fitted into, the copy block, and optional per-panel labels.
+// Panel spec: "hp:support[:profile][:face]" — face "f" shows the front side up.
+const SHOTS = {
+  "cover-4x3": { W:1600, H:1200, rows:[["2:isogrid","4:ribs","8:grid","10:diamond","12:isogrid","16:honeycomb"]],
+    colors:MIX, az:-62, el:40, rect:[.05,.36,.97,.97],
+    copy:{ x:80, y:84, w:1200, h1:96, p:30,
+      title:"Eurorack blank panels,<br>any width you need",
+      sub:"Customize width, holes and back support right here on MakerWorld.",
+      chips:[["1–46 HP","a"],["6 support styles"],["Flush, plate-smooth face"]] } },
+  "cover-3x4": { W:1200, H:1600, rows:[["2:isogrid","4:ribs","8:grid"],["10:diamond","16:honeycomb"]],
+    colors:MIX, az:-72, el:52, rect:[.03,.30,.97,.985],
+    copy:{ x:72, y:90, w:1050, h1:92, p:30,
+      title:"Eurorack blank<br>panels, any width",
+      sub:"Customize width, holes and back support right here on MakerWorld.",
+      chips:[["1–46 HP","a"],["6 support styles"],["Flush face"]] } },
+  "styles": { W:1600, H:1200, rows:[["10:none","10:ribs","10:grid"],["10:diamond","10:isogrid","10:honeycomb"]],
+    az:-90, el:72, fov:10, rect:[.10,.19,.90,.90], gapY:50, gapX:26,
+    copy:{ x:80, y:64, w:1400, h1:64, p:26, title:"Six back-support styles",
+      sub:"Pick one in the customizer. All stay clear of the rails; side flanges go on every width." },
+    labels:["none","ribs","grid","diamond","isogrid","honeycomb"] },
+  "sizes": { W:1600, H:1200, rows:[["1:isogrid","2:isogrid","4:isogrid","8:isogrid","12:isogrid","20:isogrid"],["46:isogrid"]],
+    az:-90, el:70, fov:10, rect:[.06,.19,.94,.90], gapY:60, gapX:22,
+    copy:{ x:80, y:64, w:1400, h1:64, p:26, title:"Any width from 1 to 46 HP",
+      sub:"Holes follow the Doepfer A-100 spec. Panels of 10 HP and up get four holes." },
+    labels:["1 HP","2 HP","4 HP","8 HP","12 HP","20 HP","46 HP<small>233.4 mm, fits a 256 mm bed</small>"] },
+  "front-back": { W:1600, H:1200, rows:[["12:isogrid:arch:f","12:isogrid"]], gapX:70,
+    az:-90, el:68, fov:12, rect:[.16,.21,.84,.86],
+    copy:{ x:80, y:64, w:1400, h1:64, p:26, title:"Flush front, stiff back",
+      sub:"Printed face down, so the front gets the build plate's smooth finish." },
+    labels:["FRONT<small>flat, no bosses</small>","BACK<small>isogrid + side flanges</small>"] },
+  "profile": { W:1600, H:1200, rows:[["12:isogrid:flat","12:isogrid:arch"]], gapX:140,
+    az:180, el:8, keyAz:135, keyEl:65, key:2.6, fill:.5, exp:.92, rect:[.17,.25,.91,.87], fov:3, labelSide:true,
+    copy:{ x:80, y:64, w:1400, h1:64, p:26, title:"Arched or flat support",
+      sub:"Arch puts the depth mid-span, where a panel held at the rails bends most." },
+    labels:["FLAT","ARCH"] },
+};
+
+const Q = new URLSearchParams(location.search);
+const S = SHOTS[Q.get("shot")];
+// lighting can be overridden for test renders, e.g. ?shot=profile&keyAz=150&keyEl=20
+for (const k of ["keyAz","keyEl","key","fill","exp"]) if (Q.has(k)) S[k] = +Q.get(k);
+const { W, H } = S;
+document.body.style.width = W + "px"; document.body.style.height = H + "px";
+
+// copy block
+if (S.copy) {
+  const c = S.copy, el = document.createElement("div");
+  el.className = "copy"; Object.assign(el.style, { left:c.x+"px", top:c.y+"px", width:c.w+"px" });
+  el.innerHTML = `<h1 style="font-size:${c.h1}px">${c.title}</h1><p style="font-size:${c.p}px">${c.sub}</p>` +
+    (c.chips ? `<div class="chips">${c.chips.map(([t,k]) => `<span class="chip ${k||""}">${t}</span>`).join("")}</div>` : "");
+  document.body.append(el);
+}
+const mark = document.createElement("div");
+mark.className = "mark"; mark.innerHTML = "DORMANT<br>AUDIO";
+Object.assign(mark.style, { right:"64px", bottom:"52px" });
+document.body.append(mark);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(W, H);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = S.exp ?? 1;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#2B2824");
+THREE.Object3D.DEFAULT_UP.set(0,0,1);
+
+const tex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d"), d = g.createImageData(512,512);
+  for (let i=0;i<d.data.length;i+=4){ const v = 44 + Math.random()*22; d.data[i]=v; d.data[i+1]=v+2; d.data[i+2]=v+5; d.data[i+3]=255; }
+  g.putImageData(d,0,0);
+  const t = new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(1000,1000); t.colorSpace=THREE.SRGBColorSpace; return t;
+})();
+const plate = new THREE.Mesh(new THREE.PlaneGeometry(40000,40000),
+  new THREE.MeshStandardMaterial({ map:tex, roughness:.62, metalness:0 }));
+plate.receiveShadow = true; scene.add(plate);
+
+// Load and lay out: rows run left to right, first row at the back (top of image).
+const file = s => { const [hp, sup, prof="arch"] = s.split(":"); return `${hp}-${sup}-${prof}.stl`; };
+const loader = new STLLoader();
+const gapX = S.gapX ?? 10, gapY = S.gapY ?? 24;
+const group = new THREE.Group();
+let y = 0;
+const rowsGeo = [];
+for (const row of S.rows) rowsGeo.push(await Promise.all(row.map(s => loader.loadAsync(file(s)))));
+for (let r = S.rows.length - 1; r >= 0; r--) {          // build from the front row back
+  let x = 0, rowH = 0;
+  const items = [];
+  rowsGeo[r].forEach((g, i) => {
+    if (S.rows[r][i].split(":")[3] === "f") g.rotateY(Math.PI);   // show the face
+    g.computeBoundingBox();
+    const b = g.boundingBox;
+    g.translate(-b.min.x, -b.min.y, -b.min.z);
+    g.computeBoundingBox(); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color:"#000", roughness:.72, metalness:0 }));
+    m.castShadow = m.receiveShadow = true;
+    m.position.set(x, y, 0);
+    group.add(m);
+    items.push({ m, w:g.boundingBox.max.x, i });
+    x += g.boundingBox.max.x + gapX;
+    rowH = Math.max(rowH, g.boundingBox.max.y);
+  });
+  const rowW = x - gapX;
+  items.forEach(it => it.m.position.x -= rowW / 2);        // centre each row
+  y += rowH + gapY;
+}
+// colour order: row-major, as written in SHOTS
+const order = [];
+for (let r = 0; r < S.rows.length; r++) {
+  // children were added front row first; find this row's meshes by position
+  const rowStart = S.rows.slice(r + 1).reduce((n, row) => n + row.length, 0);
+  for (let i = 0; i < S.rows[r].length; i++) order.push(group.children[rowStart + i]);
+}
+order.forEach((m, j) => m.material.color.set((S.colors || [CREAM])[j % (S.colors || [CREAM]).length]));
+scene.add(group);
+
+const box = new THREE.Box3().setFromObject(group);
+const ctr = box.getCenter(new THREE.Vector3());
+
+// lights: low warm key raking across the ribs, cool sky fill
+const key = new THREE.DirectionalLight("#FFEBD2", S.key ?? 4);
+const kaz = (S.keyAz ?? 195) * Math.PI/180, kel = (S.keyEl ?? 22) * Math.PI/180;
+key.position.set(ctr.x + 600*Math.cos(kaz)*Math.cos(kel), ctr.y + 600*Math.sin(kaz)*Math.cos(kel), 600*Math.sin(kel));
+key.target.position.copy(ctr); scene.add(key.target);
+key.castShadow = true;
+key.shadow.mapSize.set(4096,4096);
+const R = box.getSize(new THREE.Vector3()).length() / 2 + 40;
+Object.assign(key.shadow.camera, { left:-R, right:R, top:R, bottom:-R, near:1, far:1600 });
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
+scene.add(key);
+const rim = new THREE.DirectionalLight("#FFD9B0", .5);
+rim.position.set(ctr.x - 300, ctr.y + 300, 160); scene.add(rim);
+scene.add(new THREE.HemisphereLight("#C9CED3", "#4A4540", S.fill ?? .55));
+
+// camera: fit the panels into S.rect, then shift the frustum so they land there
+const [rx0, ry0, rx1, ry1] = S.rect, rw = (rx1-rx0)*W, rh = (ry1-ry0)*H;
+const cam = new THREE.PerspectiveCamera(S.fov ?? 24, rw/rh, 1, 60000);
+const ca = S.az*Math.PI/180, ce = S.el*Math.PI/180;
+const dir = new THREE.Vector3(Math.cos(ca)*Math.cos(ce), Math.sin(ca)*Math.cos(ce), Math.sin(ce));
+const corners = [];
+for (const xx of [box.min.x, box.max.x]) for (const yy of [box.min.y, box.max.y]) for (const zz of [box.min.z, box.max.z])
+  corners.push(new THREE.Vector3(xx, yy, zz));
+const place = d => { cam.position.copy(ctr).addScaledVector(dir, d); cam.up.set(0,0,1); cam.lookAt(ctr); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); };
+const extent = () => {
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for (const c of corners) { const p = c.clone().project(cam); x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); y0=Math.min(y0,p.y); y1=Math.max(y1,p.y); }
+  return [x0,x1,y0,y1];
+};
+let lo = 50, hi = 50000;
+for (let i = 0; i < 60; i++) { const mid = (lo+hi)/2; place(mid); const [x0,x1,y0,y1] = extent();
+  if (x1-x0 <= 2 && y1-y0 <= 2) hi = mid; else lo = mid; }
+place(hi);
+// centre the projected content in the rect
+const [x0,x1,y0,y1] = extent();
+const cx = (x0+x1)/2, cy = (y0+y1)/2;
+cam.setViewOffset(rw, rh, -rx0*W + cx*rw/2, -ry0*H - cy*rh/2, W, H);
+cam.updateProjectionMatrix();
+renderer.render(scene, cam);
+
+// labels under each panel (projected through the final camera)
+if (S.labels) {
+  let j = 0;
+  for (let r = 0; r < S.rows.length; r++) {
+    const rowStart = S.rows.slice(r + 1).reduce((n, row) => n + row.length, 0);
+    for (let i = 0; i < S.rows[r].length; i++, j++) {
+      const m = group.children[rowStart + i];
+      const g = m.geometry.boundingBox;
+      // labelSide: to the left of the panel's end (camera looks along +X, so +Y is image left)
+      const p = (S.labelSide
+        ? new THREE.Vector3(m.position.x + g.max.x/2, m.position.y + g.max.y, 2)
+        : new THREE.Vector3(m.position.x + g.max.x/2, m.position.y - 8, 0)).project(cam);
+      const el = document.createElement("div");
+      el.className = "lbl"; el.innerHTML = S.labels[j];
+      el.style.left = ((p.x+1)/2*W) + "px";
+      el.style.top = ((1-p.y)/2*H + 6) + "px";
+      if (S.labelSide) { el.style.transform = "translate(calc(-100% - 28px), -50%)"; el.style.textAlign = "right"; }
+      document.body.append(el);
+    }
+  }
+}
+document.title = "ready";
+</script>
+</body></html>

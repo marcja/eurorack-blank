@@ -1,0 +1,53 @@
+<!doctype html>
+<!--
+  MakerWorld listing description. Open this file in a browser, select all,
+  copy, and paste into the Description editor: headings, lists and links
+  carry over as rich text.
+-->
+<html><head><meta charset="utf-8"><title>Eurorack blank panel: MakerWorld description</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 16px}</style>
+</head><body>
+
+<p><strong>A blank panel for any gap in your Eurorack case, from 1 to 46 HP.</strong> Click <strong>Customize</strong>, set the width, choose a back-support style, and print. The panel is built face down, so the front picks up your build plate's smooth finish, and it sits flush with your modules.</p>
+
+<h2>Features</h2>
+<ul>
+  <li><strong>Any width, 1–46 HP.</strong> It follows the Doepfer A-100 spec: 128.5 mm tall, 5.08 mm per HP, and mounting holes 3 mm from the top and bottom edges and 7.5 mm from the left.</li>
+  <li><strong>Slotted M3 holes</strong> allow for rail tolerances. Panels of 10 HP and wider get four holes, and panels under 3 HP get a single centred hole.</li>
+  <li><strong>Six back-support styles:</strong> none, ribs, grid, diamond, isogrid (the default) and honeycomb. The support stays clear of the rails, so the panel sits flat against them.</li>
+  <li><strong>Side flanges</strong> run down both edges at every width. A panel is held only at its top and bottom rails, and deep walls running that way add the most stiffness for the least plastic.</li>
+  <li><strong>Arched profile (optional):</strong> the support is deepest mid-span, where a panel bends most, and tapers toward the rails.</li>
+  <li><strong>A flush front:</strong> no bosses or raised features. A small chamfer on the face edges hides elephant's foot.</li>
+</ul>
+
+<h2>Customizer settings</h2>
+<ul>
+  <li><strong>Panel:</strong> <code>hp</code> (width), <code>thickness</code> (keep 2 mm to sit flush), <code>width_clearance</code> (0.3 mm so neighbours don't rub), <code>front_chamfer</code></li>
+  <li><strong>Mounting holes:</strong> diameter, slot length, and the width at which four holes start</li>
+  <li><strong>Back support:</strong> style, rib height and width, cell size, diamond angle, honeycomb rotation, and the keep-out from the rails</li>
+  <li><strong>Side flanges:</strong> on or off, depth and thickness</li>
+  <li><strong>Profile:</strong> arch or flat, and how deep the arch is at the rail ends</li>
+</ul>
+
+<h2>Print settings</h2>
+<p>Tested on a Bambu Lab X2D in Bambu PLA Basic on a Cool Plate SuperTack.</p>
+<ul>
+  <li><strong>Orientation:</strong> as exported, face down. No supports and no brim (a brim leaves a lip on the edges that butt against your modules).</li>
+  <li><strong>Layer height:</strong> 0.2 mm. <strong>Infill:</strong> 100%, since the plate is only 10 layers thick.</li>
+  <li><strong>Bed:</strong> 35–45 °C. Use the low end if you see elephant's foot.</li>
+  <li><strong>Elephant's foot compensation:</strong> 0.15 mm. At this value the test panels fit the rack exactly.</li>
+  <li><strong>Bottom surface pattern:</strong> monotonic line, for an even face.</li>
+  <li><strong>Getting it off:</strong> let the plate cool, then flex it. Don't pry under the edges.</li>
+</ul>
+
+<h2>Tips</h2>
+<ul>
+  <li><strong>Check the fit first:</strong> print a 4 HP panel and test it next to a real module before you print a set. If it's tight, raise <code>width_clearance</code>.</li>
+  <li><strong>1 HP panels</strong> leave under 1 mm of plastic beside the screw hole, so don't overtighten the screw.</li>
+  <li><strong>PLA softens at about 55–60 °C.</strong> Keep PLA blanks away from a hot power supply.</li>
+</ul>
+
+<h2>Need more?</h2>
+<p>The full model is open source (MIT) on <a href="https://github.com/marcja/eurorack-blank">GitHub</a>. It also includes an <a href="https://marcja.github.io/eurorack-blank/">online configurator</a> with a live preview and widths up to 50 HP. This MakerWorld version stops at 46 HP, the widest that MakerWorld's plate layout handles.</p>
+
+</body></html>
